@@ -6,13 +6,13 @@
 
 Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and Odin 3 while preserving the stock OS.
 
-**Current release: 0.2.64-preview** · Package: `dev.odin.controls` · Version code: `89` · License: **GPL-3.0-only**
+**Current release: 0.2.65-preview** · Package: `dev.odin.controls` · Version code: `90` · License: **GPL-3.0-only**
 
-[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.64-preview/Raven-System-Control-0.2.64-preview.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.64-preview)
+[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.65-preview/Raven-System-Control-0.2.65-preview.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.65-preview)
 
-**Preview update:** 0.2.64-preview makes confirmed fan handoffs and safety fallbacks silent, while keeping alerts for failed or unconfirmed recovery. The previous stable release is 0.2.62. Fan control, LED profiles, Odin 3 CPU/GPU tuning and individual ring segments have completed device validation; Game Assistant integration requires compatible custom firmware.
+**Preview update:** 0.2.65-preview makes routine fan, LED and CPU/GPU status hidden by default on compatible OEM access, while preserving explicit Android notification choices and keeping Recovery alerts separate. The previous stable release is 0.2.62. Fan control, LED profiles, Odin 3 CPU/GPU tuning and individual ring segments have completed device validation; Game Assistant integration requires compatible custom firmware.
 
-**Hardware tested:** Odin 2 firmware 400 and Odin 3 using modified AYN firmware 1.0.0.187 (Raven build label 190).
+**Hardware tested:** Odin 2 firmware 400 and Odin 3 using modified AYN firmware 1.0.0.187. The new notification-default checks were performed on Odin 3, Raven build label 191; Odin 2 testing is currently paused.
 
 0.2.54-preview prevents the brief stock teal flash when a saved Odin 3 segment profile returns after standby. Mixed-disabled profiles were checked from both the app and Raven LED tile, together with all-segments-off wake behavior. Original lighting, saved profiles and recovery data were restored and verified.
 
@@ -29,6 +29,8 @@ Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and 
 0.2.63-preview reports the per-game OEM fan mode from compatible Game Assistant builds instead of displaying only the global fan setting. Quiet, Smart and Sport refresh the Raven Fan subtitle without tapping its tile; Follow global and leaving the game restore the global caption. Runtime status is cleared across reboot and when a global Raven fan profile takes over. This reporting update does not alter fan curves, hardware controls, safety limits or recovery helpers. The OEM popup fix is part of the separate modified Game Assistant app update (tested app version: 2.0-raven.190.3), not bundled in this APK.
 
 0.2.64-preview removes recovery notifications for successful stock-control handoffs and confirmed safety fallbacks. Failed or unconfirmed recovery still raises a separate Recovery alert, including unsuccessful explicit stops. Successful recovery clears an older fan alert. Session status uses plain language, while diagnostic reasons remain available internally for per-game safety handling. Fan limits, watchdogs, hardware controls and recovery helpers are unchanged.
+
+0.2.65-preview applies a one-time hidden default to untouched routine fan, LED and CPU/GPU notification categories through the existing OEM privileged service. Explicit Android notification choices are preserved, including a choice to keep a category visible. Recovery alerts and the app-wide notification permission are not changed. A fresh-configuration test exercised all three foreground-service categories, a visible-choice override, recovery alerts and unavailable OEM access. An installed upgrade retained hidden status while LED restoration continued. If default configuration is unavailable, existing choices remain and the Android category settings are still available.
 
 ## Features
 
@@ -83,7 +85,7 @@ Odin 2 above-shade rendering and forced helper-exit/timeout fallbacks were teste
 ## Getting started
 
 1. Install the APK on the supported device and complete the first-launch guided setup. Fan control can be skipped.
-2. Status notifications can be hidden or silenced separately in **Settings → Notifications**; keep **Recovery alerts** enabled for warnings. Begin with a short supervised test; **Use Smart** hands control to OEM Smart cooling.
+2. Routine status defaults to hidden where OEM configuration is available; explicit Android choices take priority. Change each category in **Settings → Notifications**; keep **Recovery alerts** enabled for warnings. Begin with a short supervised test; **Use Smart** hands control to OEM Smart cooling.
 3. In **LEDs**, select a zone, choose a color/brightness and press **Save**. On Odin 2, Save applies the selected light immediately. On Odin 3, color and brightness edits preview live; Save retains the selected edit. Each ring can also be enabled or disabled in a saved profile. **Apply to all lights** applies it to all supported zones.
 4. Save fan and LED profiles in their respective tabs. Add **Raven Fan** and **Raven LED** from Android's Quick Settings tile editor.
 5. Use **Settings → Advanced → Rerun Guided Setup** to repeat checks. Recovery actions are in the same section.

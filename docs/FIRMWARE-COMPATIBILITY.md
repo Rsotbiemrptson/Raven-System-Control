@@ -1,6 +1,6 @@
 # Firmware bases and feature requirements
 
-AYN firmware **1.0.0.187** is the Odin 3 base discussed here. **188, 189, 189 r2 and 190 are Raven's local modified-build labels, not additional AYN firmware releases.** They identify test configurations derived from 187. A Game Assistant version such as `2.0-raven.190.3` is an application version, not a firmware requirement named "190.3".
+AYN firmware **1.0.0.187** is the Odin 3 base discussed here. **188, 189, 189 r2, 190 and 191 are Raven's local modified-build labels, not additional AYN firmware releases.** They identify test configurations derived from 187. A Game Assistant version such as `2.0-raven.190.3` is an application version, not a firmware requirement named "190.3".
 
 Odin 2 is separate: its verified target is AYN firmware **400**, Android 13/API 33. Do not apply the Odin 3 numbering to Odin 2.
 
@@ -24,6 +24,8 @@ The app does not supply a missing OEM privileged service or a general `su` fallb
 CPU/GPU controls were developed in local 0.2.38-era builds. Older local performance build-label checks were removed in 0.2.49-preview in favor of platform/interface checks. That restriction did not mean a new AYN firmware base was necessary.
 
 The modified Game Assistant and SystemUI are separate system components; they are not bundled in the Raven System Control APK. Core control does not require replacing either. These extensions must have the appropriate system identity and permissions; installing an unrelated normal APK does not provide them. Raven does not disable SELinux or flash firmware to obtain access.
+
+Routine notifications, from 0.2.65-preview, receive a hidden default only when the existing OEM privileged service can configure the app's own Android channels. Explicit channel choices, Recovery alerts and the notification runtime permission are preserved. This does not need a new Game Assistant or SystemUI extension; if the channel operation is unavailable the app retains existing preferences and its Android category settings remain available. The change was tested on modified 187, Raven build label 191; no new Odin 2 or unmodified-187 qualification is claimed.
 
 ## Published app versions
 
@@ -53,12 +55,13 @@ The modified Game Assistant and SystemUI are separate system components; they ar
 | [0.2.62](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.62) | AYN 187 (modified test system; Raven label 190) | Core controls retain the OEM-service route. Modified Game Assistant is needed for side-panel/per-game integration; modified SystemUI only for above-shade choosers. Ring segments need accessible HTR3212/I2C interfaces; current unmodified-187 segment behavior is not separately qualified. |
 | [0.2.63-preview](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.63-preview) | AYN 187 (modified test system; Raven label 190) | Core controls retain the OEM-service route. Modified Game Assistant is needed for side-panel/per-game integration; modified SystemUI only for above-shade choosers. Ring segments need accessible HTR3212/I2C interfaces; current unmodified-187 segment behavior is not separately qualified. Per-game OEM fan subtitles need the added Game Assistant fan-status reporting (tested app 2.0-raven.190.3). |
 | [0.2.64-preview](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.64-preview) | AYN 187 (modified test system; Raven label 190) | Core controls retain the OEM-service route. Modified Game Assistant is needed for side-panel/per-game integration; modified SystemUI only for above-shade choosers. Ring segments need accessible HTR3212/I2C interfaces; current unmodified-187 segment behavior is not separately qualified. Per-game OEM fan subtitles need the added Game Assistant fan-status reporting (tested app 2.0-raven.190.3). |
+| [0.2.65-preview](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.65-preview) | AYN 187 (modified test system; Raven label 191) | Hidden routine defaults use the existing OEM privileged service and Android channel APIs; explicit choices are kept. No new firmware component. Fresh/upgrade notification checks on Odin 3 only; other feature-specific requirements above remain. |
 
-## Remaining stable-release checks after 0.2.64-preview
+## Remaining stable-release checks after 0.2.65-preview
 
-- Run the current APK's changed fan/recovery-notification paths on Odin 2 stock firmware 400; the last full Odin 2 acceptance was on an earlier app build.
+- Odin 2 testing is paused by the owner. Keep its older coverage labeled; current-build Odin 2 fan/recovery-notification validation remains outstanding before making a new tested-on-Odin-2 claim.
 - Check current-build custom fan control through Odin 3 standby/background operation and the Game Assistant per-game safety-fallback/handoff path. The published 0.2.63-preview passed OEM modes/subtitles after standby; 0.2.64-preview's notification changes have passed a live handoff, a controlled temperature fallback and a simulated failure-alert check, but not this full current-build lifecycle combination.
 - If advertising complete current stock-187 support, qualify the current APK on an unmodified 187 device, especially direct ring segments and standard chooser fallbacks. Otherwise publish a clearly limited compatibility statement rather than claiming that test passed.
 - Build the stable candidate after these checks and perform a short exact-APK install/upgrade and affected-feature check, preserving saved settings, profiles and recovery backup. Unchanged LED/CPU features do not need every historical test repeated without a new reason.
 
-This documentation correction does not rebuild APKs, change installed firmware, alter safeguards or change historical release assets/checksums.
+Documentation corrections do not change historical release APKs or checksums. Raven build labels describe modifications to the recorded AYN base.
