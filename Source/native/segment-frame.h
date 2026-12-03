@@ -12,4 +12,8 @@ static void segment_frame(const char *packed,int side,uint8_t pwm[12],uint8_t co
   for(int c=0;c<3;c++)controls[group*3+c]=lit?1:0;
  }
 }
+static inline void segment_chase_frame(const char *packed,int side,int position,uint8_t pwm[12],uint8_t controls[12]){
+ segment_frame(packed,side,pwm,controls);
+ for(int pos=0;pos<4;pos++)if(pos!=position){int group=segment_groups[side][pos];for(int c=0;c<3;c++){pwm[group*3+c]=0;controls[group*3+c]=0;}}
+}
 #endif

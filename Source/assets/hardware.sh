@@ -27,38 +27,46 @@ restore_key() {
 now() { cut -d. -f1 /proc/uptime; }
 number() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
 valid_temperature_source() {
- if [ "$1" = cpu-average ]; then [ "$model" = Odin3 ]; return; fi
- number "$1" && [ "${#1}" -le 3 ]
+ case "$1" in cpu-average|cpu-max|gpu-max|battery) [ "$model" = Odin3 ];; *) number "$1" && [ "${#1}" -le 3 ];; esac
 }
 read_temperature() {
  valid_temperature_source "$1" || return 1
- if [ "$1" = cpu-average ]; then
-  # Odin 3 stock Smart averages the CPU thermal types, keyed by type.
-  # Fail closed if a CPU reading is invalid, rather than undercounting heat.
-  awk 'BEGIN {
-   for (i=1; i<ARGC; i++) {
-    path=ARGV[i]
-    read_type=(getline type < path)
-    close(path)
-    if (read_type != 1 || tolower(type) !~ /cpu/) continue
-    sub(/type$/, "temp", path)
-    read_temp=(getline raw < path)
-    close(path)
-    if (read_temp != 1 || raw !~ /^[0-9]+([.][0-9]+)?$/) exit 1
-    temp=raw+0
-    if (temp>250) temp/=1000
-    if (temp<=0 || temp>250) exit 1
+ case "$1" in
+ cpu-average|cpu-max|gpu-max|battery)
+  awk -v source="$1" 'BEGIN {
+   for (i=1;i<ARGC;i++) {
+    path=ARGV[i]; if((getline type < path)!=1)exit 1;close(path);type=tolower(type)
+    match_source=(source ~ /^cpu-/ ? type ~ /cpu/ : source=="gpu-max" ? type ~ /^(gpuss-|gpu-)/ || type=="gpu" : type=="battery")
+    if(!match_source)continue
+    sub(/type$/, "temp", path);if((getline raw < path)!=1)exit 1;close(path)
+    if(raw !~ /^[0-9]+([.][0-9]+)?$/)exit 1
+    temp=raw+0;if(temp>250)temp/=1000;if(temp<=0||temp>250)exit 1
     temperatures[type]=temp
    }
-   for (type in temperatures) { sum+=temperatures[type]; count++ }
-   if (!count) exit 1
-   print int(sum/count)
+   for(type in temperatures){value=temperatures[type];sum+=value;count++;if(value>hottest)hottest=value}
+   if(!count)exit 1
+   print int(source=="cpu-average"?sum/count:hottest)
   }' /sys/devices/virtual/thermal/thermal_zone*/type
- else
+ ;;
+ *)
   raw=$(cat "/sys/class/thermal/thermal_zone$1/temp" 2>/dev/null) || return 1
   number "$raw" || return 1
-  if [ "$raw" -ge 1000 ]; then echo "$((raw/1000))"; else echo "$raw"; fi
- fi
+  if [ "$raw" -ge 1000 ]; then echo "$((raw/1000))";else echo "$raw";fi
+ ;;
+ esac
+}
+valid_ramp() {
+ case "$1" in off|both|up|down) ;; *) return 1;; esac
+ number "$2" && [ "$2" -ge 1 ] && [ "$2" -le 20 ]
+}
+ramp_percent() {
+ awk -v target="$percent" -v previous="$previous_percent" -v elapsed="$elapsed" -v rate="$ramp_rate" -v mode="$ramp_mode" -v minimum="$min_speed" 'BEGIN {
+  if(target==0||mode=="off"){print target;exit}
+  step=int(rate*elapsed)
+  if(target>previous&&(mode=="both"||mode=="up")){limit=previous+step;if(limit<minimum)limit=minimum;if(target>limit)target=limit}
+  if(target<previous&&(mode=="both"||mode=="down")){limit=previous-step;if(target<limit)target=limit}
+  print target
+ }'
 }
 valid_token() { [ "${#1}" -eq 32 ] || return 1; case "$1" in *[!a-f0-9]*) return 1;; esac; }
 valid_points() {
@@ -218,6 +226,27 @@ case "$OP" in
  performance-*) . "$(dirname "$0")/performance.sh";performance_main "$@";exit $?;;
 esac
 case "${1:-}" in
+fan-screen)
+ [ "$#" -eq 2 ] || fail 'Invalid screen state'
+ case "$2" in
+ off)
+  mkdir -p "$D" && chmod 700 "$D" && touch "$D/fan-screen-off" || fail 'Cannot guard sleeping fan'
+  sh "$0" stop > "$D/screen-stop.log" 2>&1 || fail 'Cannot stop custom fan for sleep'
+  put smart_fan_mode_switch 1 && put fan_mode 4 || fail 'Cannot confirm Smart cooling for sleep'
+  echo 'OK OEM Smart cooling active for screen off'
+ ;;
+ on) rm -f "$D/fan-screen-off";echo 'OK Fan screen guard released';;
+ *) fail 'Invalid screen state';;
+ esac
+ ;;
+fan-sensors)
+ available=
+ for sensor in cpu-average cpu-max gpu-max battery;do
+  if read_temperature "$sensor" >/dev/null;then available="${available}${available:+,}$sensor";fi
+ done
+ [ -n "$available" ] || fail 'No supported temperature sources available'
+ echo "OK $available"
+ ;;
 fan-temperature)
  [ "$#" -eq 2 ] || fail 'Invalid temperature request'
  reading=$(read_temperature "$2") || fail 'Temperature source unavailable'
@@ -249,9 +278,11 @@ stock-fan)
  echo 'OK Stock fan mode selected'
  ;;
 start2|update2)
+ [ ! -f "$D/fan-screen-off" ] || fail 'Screen is off; OEM Smart cooling retained'
  [ "$#" -eq 2 ] && valid_token "$2" || fail 'Invalid session token'
- read -r kind zone off on full low high manual points range extra < "$(dirname "$0")/curve.cfg" || fail 'Curve configuration is missing'
+ read -r kind zone off on full low high manual points range ramp_mode ramp_rate extra < "$(dirname "$0")/curve.cfg" || fail 'Curve configuration is missing'
  [ -z "${extra:-}" ] || fail 'Unexpected curve fields'
+ ramp_mode=${ramp_mode:-off};ramp_rate=${ramp_rate:-5};valid_ramp "$ramp_mode" "$ramp_rate" || fail 'Invalid fan ramp'
  range=${range:-standard};case "$range" in standard) min_speed=50;max_speed=70;; extended) min_speed=10;max_speed=100;; *) fail 'Invalid fan range';; esac
  case "$kind" in curve|manual) ;; *) fail 'Invalid curve mode';; esac
  for n in "$off" "$on" "$full" "$low" "$high" "$manual"; do number "$n" || fail 'Invalid curve configuration';done
@@ -261,11 +292,11 @@ start2|update2)
  [ "$(cat /sys/class/gpio5_pwm2/period)" = 50000 ] || fail 'Unexpected fan PWM period'
  read_temperature "$zone" >/dev/null || fail 'Temperature sensor unavailable'
  if [ "$OP" = start2 ]; then
-  started=$(sh "$0" start "$2" "$kind" "$zone" 45 50 75 50 70 "$manual" "$range") || fail "$started"
+  started=$(RAVEN_FAN_POINTS="$points" RAVEN_FAN_RAMP="$ramp_mode" RAVEN_FAN_RATE="$ramp_rate" sh "$0" start "$2" "$kind" "$zone" 45 50 75 50 70 "$manual" "$range") || fail "$started"
  else
   [ "$(cat "$R/token" 2>/dev/null)" = "$2" ] && [ ! -f "$R/stop" ] || fail 'Fan session ended'
  fi
- printf '%s %s %s %s %s %s %s %s %s %s\n' "$kind" "$zone" 45 50 75 50 70 "$manual" "$points" "$range" > "$R/config.tmp" && mv "$R/config.tmp" "$R/config" || fail 'Cannot update protected curve'
+ printf '%s %s %s %s %s %s %s %s %s %s %s %s\n' "$kind" "$zone" 45 50 75 50 70 "$manual" "$points" "$range" "$ramp_mode" "$ramp_rate" > "$R/config.tmp" && mv "$R/config.tmp" "$R/config" || fail 'Cannot update protected curve'
  echo 'OK Cooling profile applied'
  ;;
 backup-create)
@@ -305,6 +336,7 @@ probe)
  echo "OK model=$model sdk=$sdk lighting=$lighting fan_mode=$mode fan_speed=$speed side_left=$(get left_handle_light_enabled) side_right=$(get right_handle_light_enabled) SELinux=$(getenforce)"
  ;;
 start)
+ [ ! -f "$D/fan-screen-off" ] || fail 'Screen is off; OEM Smart cooling retained'
  fan_gate
  [ "$(cat /sys/class/gpio5_pwm2/period)" = 50000 ] || fail 'Unexpected fan PWM period'
  [ "$#" -eq 10 ] || [ "$#" -eq 11 ] || fail 'Invalid session parameters'
@@ -324,7 +356,10 @@ start)
  trap cleanup EXIT INT TERM
  snapshot "$R/mode" fan_mode && snapshot "$R/speed" fan_speed && snapshot "$R/smart" smart_fan_mode_switch || fail 'Cannot snapshot stock settings'
  printf '%s' "$token" > "$R/token"
- printf '%s %s %s %s %s %s %s %s %s %s\n' "$kind" "$zone" "$off" "$on" "$full" "$low" "$high" "$manual" - "$range" > "$R/config"
+ initial_points=${RAVEN_FAN_POINTS:--};ramp_mode=${RAVEN_FAN_RAMP:-off};ramp_rate=${RAVEN_FAN_RATE:-5}
+ valid_ramp "$ramp_mode" "$ramp_rate" || fail 'Invalid fan ramp'
+ [ "$initial_points" = - ] || valid_points "$initial_points" "$range" || fail 'Invalid initial curve'
+ printf '%s %s %s %s %s %s %s %s %s %s %s %s\n' "$kind" "$zone" "$off" "$on" "$full" "$low" "$high" "$manual" "$initial_points" "$range" "$ramp_mode" "$ramp_rate" > "$R/config"
  now > "$R/lease"
  cp "$0" "$D/hardware.sh" && chmod 700 "$D/hardware.sh" || fail 'Cannot stage session controller'
  # The protected root-owned copy is the only background executable.
@@ -342,17 +377,19 @@ lease)
  ;;
 loop)
  [ "$#" -eq 2 ] && valid_token "$2" && [ "$(cat "$R/token" 2>/dev/null)" = "$2" ] || fail 'Invalid background session'
- read -r kind zone off on full low high manual points range extra < "$R/config"
+ read -r kind zone off on full low high manual points range ramp_mode ramp_rate extra < "$R/config"
  reason=controller-error
  trap cleanup EXIT
- trap 'reason=stopped; exit 0' INT TERM
+ trap 'if [ -f "$D/fan-screen-off" ];then reason=screen-off;else reason=stopped;fi;exit 0' INT TERM
  touch "$R/armed"
- was=0;last_start=0;expected_mode=;expected_speed=;output_mismatch=0
+ was=0;last_start=0;expected_mode=;expected_speed=;output_mismatch=0;previous_percent=0;ramp_last_time=
  while :; do
+  [ ! -f "$D/fan-screen-off" ] || { reason=screen-off;exit 0; }
   [ ! -f "$R/stop" ] || { reason=stopped; exit 0; }
   [ "$(am get-current-user 2>/dev/null)" = 0 ] || { reason=user-changed; exit 0; }
   if [ -n "$expected_mode" ] && { [ "$(get fan_mode)" != "$expected_mode" ] || [ "$(get fan_speed)" != "$expected_speed" ] || [ "$(get smart_fan_mode_switch)" = 1 ]; }; then reason=system-control-changed;exit 0;fi
-  read -r kind zone off on full low high manual points range extra < "$R/config" || { reason=invalid-policy;exit 0; }
+  read -r kind zone off on full low high manual points range ramp_mode ramp_rate extra < "$R/config" || { reason=invalid-policy;exit 0; }
+  ramp_mode=${ramp_mode:-off};ramp_rate=${ramp_rate:-5};valid_ramp "$ramp_mode" "$ramp_rate" || { reason=invalid-policy;exit 0; }
   range=${range:-standard};case "$range" in standard) min_speed=50;max_speed=70;; extended) min_speed=10;max_speed=100;; *) reason=invalid-policy;exit 0;; esac
   number "$manual" && [ "$manual" -ge "$min_speed" ] && [ "$manual" -le "$max_speed" ] && [ -z "${extra:-}" ] || { reason=invalid-policy;exit 0; }
   [ "${points:-}" != - ] || points=
@@ -376,6 +413,10 @@ loop)
   [ "$((time-lease))" -le 15 ] && [ "$time" -ge "$lease" ] || { reason=app-lease-expired; exit 0; }
   temp=$(read_temperature "$zone") || { reason=sensor-unavailable; exit 0; }
   [ "$temp" -gt 0 ] && [ "$temp" -lt 80 ] || { reason=temperature-fallback; exit 0; }
+  case "$zone" in gpu-max|battery)
+   safety=$(read_temperature cpu-max) || { reason=cpu-sensor-unavailable;exit 0; }
+   [ "$safety" -gt 0 ] && [ "$safety" -lt 80 ] || { reason=temperature-fallback;exit 0; }
+  ;;esac
   if [ "$output_mismatch" -gt 0 ]; then sleep 3;continue;fi
   if [ "$kind" = manual ]; then percent=$manual
   elif [ -n "${points:-}" ]; then percent=$(points_percent)
@@ -386,6 +427,11 @@ loop)
   number "$percent" && [ "$percent" -le "$max_speed" ] && { [ "$percent" -eq 0 ] || [ "$percent" -ge "$min_speed" ]; } || { reason=invalid-output;exit 0; }
   # Once running, avoid cycling the motor for at least 20 seconds.
   if [ "$percent" -eq 0 ] && [ "$was" -eq 1 ] && [ "$((time-last_start))" -lt 20 ]; then percent=$low; fi
+  if [ -z "$ramp_last_time" ];then elapsed=3;else elapsed=$((time-ramp_last_time));fi
+  [ "$elapsed" -ge 0 ] || { reason=clock-invalid;exit 0; }
+  [ "$elapsed" -le 15 ] || elapsed=15
+  percent=$(ramp_percent);previous_percent=$percent;ramp_last_time=$time
+  [ ! -f "$D/fan-screen-off" ] || { reason=screen-off;exit 0; }
   touch "$R/armed"
   put smart_fan_mode_switch 0 || exit 1
   if [ "$percent" -eq 0 ]; then
@@ -427,7 +473,16 @@ light-segments-probe|light-segments|light-segments-sleep)
  stage_segments
  if [ "$OP" = light-segments-probe ]; then "$D/ring-segments" probe;exit $?;fi
  if [ "$OP" = light-segments-sleep ]; then "$D/ring-segments" 000000000000000000000000000000000000000000000000 0,0;exit $?;fi
- [ "$#" -eq 3 ] && [ "${#2}" -eq 48 ] || fail 'Invalid segment colors'
+ { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [ "${#2}" -eq 48 ] || fail 'Invalid segment colors'
+ chase_positions=${4:-}
+ case "$chase_positions" in ''|frame|[0-3s],[0-3s]) ;; *) fail 'Invalid chase positions';; esac
+ if [ "$chase_positions" = frame ]; then
+  frame_file=${0%/*}/segment-output.txt
+  [ -f "$frame_file" ] && [ ! -L "$frame_file" ] || fail 'Ring animation frame missing'
+  output_frame=$(cat "$frame_file")
+  [ "${#output_frame}" -eq 48 ] || fail 'Invalid ring animation frame'
+  case "$output_frame" in *[!0-9A-Fa-f]*) fail 'Invalid ring animation frame';; esac
+ fi
  case "$2" in *[!0-9A-Fa-f]*) fail 'Invalid segment colors';; esac
  case "$3" in 0,0|0,1|1,0|1,1) ;; *) fail 'Invalid ring enables';; esac
  # Empty rings must remain off in OEM wake settings, not merely in PWM output.
@@ -453,7 +508,13 @@ light-segments-probe|light-segments|light-segments-sleep)
  fi
  if [ "$old_mask" != "$3" ] || [ "$old_colors" != "$expected_colors" ]; then sleep 0.25;fi
  [ "$(get joystick_light_enabled)" = "$3" ] && [ "$(get joystick_led_light_picker_color)" = "$expected_colors" ] && [ "$(get led_light_brightness_percent)" = "$expected_brightness" ] || fail 'Stock lighting changed; retry the segment profile'
- result=$("$D/ring-segments" "$2" "$3") || { put joystick_light_enabled '0,0' >/dev/null;fail 'Segment write failed; lights turned off'; }
+ if [ "$chase_positions" = frame ]; then
+  result=$("$D/ring-segments" "$output_frame" "$3") || { put joystick_light_enabled '0,0' >/dev/null;fail 'Segment write failed; lights turned off'; }
+ elif [ -n "$chase_positions" ]; then
+  result=$("$D/ring-segments" chase "$2" "$3" "$chase_positions") || { put joystick_light_enabled '0,0' >/dev/null;fail 'Segment write failed; lights turned off'; }
+ else
+  result=$("$D/ring-segments" "$2" "$3") || { put joystick_light_enabled '0,0' >/dev/null;fail 'Segment write failed; lights turned off'; }
+ fi
  echo "$result"
  ;;
 light-stock-colors)

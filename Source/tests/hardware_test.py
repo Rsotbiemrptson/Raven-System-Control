@@ -530,7 +530,7 @@ esac''')
         (thermal/'temp').write_text('62000');uptime.write_text('200.00 0.00')
         config.write_text('manual 0 45 50 75 50 70 100 35:0,50:10,78:100 extended\n')
         run('start2',token);waitfor(lambda:value('fan_speed')=='50000' and value('fan_mode')=='6')
-        assert (runpath/'config').read_text().strip().endswith('extended')
+        assert (runpath/'config').read_text().split()[9]=='extended'
         (thermal/'temp').write_text('35000')
         config.write_text('curve 0 45 50 75 50 70 10 35:0,50:10,78:100 extended\n')
         run('update2',token);waitfor(lambda:value('fan_speed')=='25000') # minimum20s running guard

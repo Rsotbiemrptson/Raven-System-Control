@@ -1,0 +1,18 @@
+package dev.odin.controls;
+import android.content.Context;import android.graphics.*;import android.graphics.drawable.GradientDrawable;import android.view.*;import android.widget.*;
+/** Large physical segment targets, with a separate accessible center control. */
+final class LedRingView extends FrameLayout {
+ private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final int[] colors,levels;private final boolean[] enabled;
+ private final Button[] segments=new Button[4];private final Button center;
+ private final boolean segmentEditing;private final float density;
+ LedRingView(Context c,String label,int[] colors,int[] levels,boolean[] enabled,int surface,int foreground,int outline,boolean segmentEditing,String centerText,Runnable[] edits,Runnable settings){
+  super(c);this.colors=colors;this.levels=levels;this.enabled=enabled;this.segmentEditing=segmentEditing;density=getResources().getDisplayMetrics().density;setWillNotDraw(false);
+  for(int pos=0;pos<4;pos++){final int n=pos;Button b=new Button(c);b.setText("");b.setBackgroundColor(Color.TRANSPARENT);b.setStateListAnimator(null);b.setElevation(0);b.setTranslationZ(0);b.setContentDescription(label+" · "+RingSegments.POSITIONS[pos]);b.setOnClickListener(v->edits[n].run());segments[pos]=b;addView(b);}
+  if(!segmentEditing){segments[0].setContentDescription(label+" color");for(int n=1;n<4;n++)segments[n].setVisibility(GONE);}
+  center=new Button(c);center.setText(centerText);center.setAllCaps(false);center.setTextSize(12);center.setTextColor(foreground);center.setPadding(0,0,0,0);center.setMinHeight(0);center.setMinimumHeight(0);center.setMinWidth(0);center.setMinimumWidth(0);center.setStateListAnimator(null);center.setElevation(0);GradientDrawable bg=new GradientDrawable();bg.setColor(surface);bg.setCornerRadius(80*density);center.setBackground(bg);center.setContentDescription(label+" effects and alignment");center.setOnClickListener(v->settings.run());addView(center);
+ }
+ @Override protected void onMeasure(int ws,int hs){int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h);int half=Math.min(w,h)/2;for(Button b:segments){int size=segmentEditing?half:half*2;b.measure(MeasureSpec.makeMeasureSpec(size,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(size,MeasureSpec.EXACTLY));}int size=(int)Math.max(48*density,Math.min(56*density,Math.min(w,h)*.4f));center.measure(MeasureSpec.makeMeasureSpec(size,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(size,MeasureSpec.EXACTLY));}
+ @Override protected void onLayout(boolean changed,int l,int t,int r,int b){int cx=getWidth()/2,cy=getHeight()/2,half=Math.min(getWidth(),getHeight())/2;if(!segmentEditing)segments[0].layout(cx-half,cy-half,cx+half,cy+half);else for(int n=0;n<4;n++){int x=n==0||n==3?cx-half:cx,y=n<2?cy-half:cy;segments[n].layout(x,y,x+half,y+half);}int size=center.getMeasuredWidth();center.layout(cx-size/2,cy-size/2,cx+(size+1)/2,cy+(size+1)/2);}
+ @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float size=Math.min(getWidth(),getHeight()),x=getWidth()/2f,y=getHeight()/2f,radius=size*.385f,stroke=size*.19f;paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.BUTT);paint.setAlpha(255);paint.setStrokeWidth(stroke+2*density);paint.setColor(0xff101719);canvas.drawCircle(x,y,radius,paint);paint.setStrokeWidth(stroke);RectF oval=new RectF(x-radius,y-radius,x+radius,y+radius);for(int pos=0;pos<4;pos++){paint.setColor(enabled[pos]?colors[pos]:0xff343840);paint.setAlpha(enabled[pos]?Math.max(70,levels[pos]*255/100):255);canvas.drawArc(oval,(segmentEditing?181:180)+pos*90,segmentEditing?88:90,false,paint);}paint.setAlpha(255);paint.setStyle(Paint.Style.FILL);}
+}

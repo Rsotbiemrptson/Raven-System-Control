@@ -10,5 +10,9 @@ int main(void){
   int disabled_group=side==0?(position+3)%4:position;
   for(int c=0;c<12;c++){if(c/3==disabled_group){assert(after[c]==0);assert(control[c]==0);}else{assert(after[c]==before[c]);assert(control[c]==before_control[c]);}}
  }
- puts("PASS both ring maps: off sections have zero PWM and disabled RGB channels; all peer channels retain their output");return 0;
+ for(int side=0;side<2;side++)for(int pos=0;pos<4;pos++){
+  uint8_t base[12],bc[12],pwm[12],controls[12];segment_frame(initial,side,base,bc);segment_chase_frame(initial,side,pos,pwm,controls);
+  for(int c=0;c<12;c++){int selected=c/3==segment_groups[side][pos];assert(pwm[c]==(selected?base[c]:0));assert(controls[c]==(selected?bc[c]:0));}
+ }
+ puts("PASS both ring maps: disabled channels, peer retention and exactly one chase section in every physical position");return 0;
 }

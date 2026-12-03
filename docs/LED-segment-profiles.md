@@ -1,38 +1,32 @@
-# Odin 3 ring segments
+# Odin 3 LED ring controls
 
-On compatible Odin 3 hardware, enable **Individual segments** in the LED profile
-card. Each stick has four physical positions, viewed from the front of the device:
-top-left, top-right, bottom-right and bottom-left. The controller mapping differs
-between sticks; Raven translates the positions so corresponding sections line up.
+The LED page has two independently controlled rings. Each ring has four physical sections: top-left, top-right, bottom-right and bottom-left. Raven maps the controller orientations so both rings line up.
 
-Tap a section to use the existing color wheel, presets, hex field and brightness
-control. Complete six-digit hex colors apply to the live preview. Save commits
-the change; Cancel restores the previous lighting while Raven still owns it.
-Editing a whole stick changes its four sections together. Apply to all lights
-changes every section of both rings. The small switches apply immediately and choose which sections a
-saved profile enables. A disabled section retains its saved color and brightness
-and its RGB driver channels are disabled. Turning it back on restores those values.
+## Editing and power
 
-Save LED profile stores the eight section settings along with the ring switches.
-Selecting the profile in the app or Raven LED quick tile applies it. Existing
-whole-ring profiles retain their previous behavior. Segment profiles require
-compatible Odin 3 controllers and are rejected on Odin 2. Profile export/import
-preserves the optional eight-entry `ringSegments` array in physical position order.
+- **Segments on:** tap a section of the preview to open its color wheel, hex entry, brightness and on/off switch.
+- **Segments off:** tap the ring to choose one color and brightness for all four of its sections. Changing editing mode alone preserves the existing pattern.
+- **Enable:** turn the complete ring on or off while retaining its section settings.
+- **Cancel / Default / Save:** Cancel restores the previous lighting while Raven still owns it; Default chooses icon orange; Save applies and retains the selected edit. Complete six-digit hex values and picker gestures preview live.
 
-While a segment pattern is active, a notification accompanies the service that
-restores the colors after wake. It uses screen and settings events, without a
-continuous polling loop. Changing stock LED settings yields control to the stock
-driver; Raven does not keep overwriting that choice. While Raven owns a segment
-profile, the stock wake color is temporarily dark so it cannot flash teal before
-the pattern returns. The original stock color is retained and restored when
-control returns to stock. The event-driven service also remains available with
-both rings off to handle that handoff. Force-stopping Raven prevents its wake restoration until Raven is
-opened or a profile is applied again.
+The profile dropdown applies a selected profile. The compact name, Save profile and Delete row manages saved LED profiles. Profiles/export retain all eight section colors, brightness values and enabled flags. Disabled sections keep their saved color/brightness and have their RGB channels disabled. Empty rings also clear the OEM ring-enable flags.
 
-The feature uses the existing privileged service and detected HTR3212 interfaces.
-It does not flash or replace firmware. Exact hardware register readback remains
-unavailable; recovery continues to use the protected stock-settings backup.
+## Independent effects
 
-When the last section of a stick is disabled, its stick toggle also switches off. Re-enabling a section switches its stick toggle back on. Rings with no effective output have their OEM enable flags cleared, preventing the all-disabled wake flash. Section colors and brightness are retained.
+Tap the center **Effects** button for a ring's controls:
 
-Cold process restart preserves the owned frame. Android may restart the foreground service; opening Raven or tapping its LED tile also retries recovery if a background start was temporarily denied. This denial does not discard the saved pattern. Force-stop still requires opening Raven or applying a profile again. Stock takeover explicitly replaces the entire ring frame, including channels previously disabled by a segment profile.
+- **Rotate colors** and **Chase** are mutually exclusive; both off leaves the pattern still. New Rotate activation is unavailable with only one visible color.
+- **Counterclockwise** off selects clockwise; either ring can use either direction independently.
+- **Alignment** chooses a saved quarter-turn offset. A full turn returns to 0°.
+- Rotate moves the colors among the enabled sections, keeping them lit and preserving disabled positions.
+- Chase lights each position in its selected color/brightness with at most one fading previous section. Its tail uses that previous section's own color at 50%, 33%, 16%, then off. Single-color profiles use the same effect with one color.
+
+Alignment, editing mode and effect choices are stored as per-device ring controls. Saved LED profiles store their section colors, brightness and enabled flags.
+
+## Standby, stock control and recovery
+
+Static profiles use screen/settings events for wake recovery. Optional effects update channels only while the screen is awake and a selected ring is enabled; updates pause in standby. The foreground restoration/safety service remains registered even when routine status notifications are hidden. Recovery alerts remain separate.
+
+While Raven owns a segment frame, its stock wake color is dark to prevent a transient stock-color flash. Original stock colors are retained for handoff. Changing the actual OEM LED settings relinquishes Raven ownership and restores complete stock ring output. Raven does not reassert its pattern after stock takeover. Opening Raven or its tile retries a retained owned frame after a cold process restart; force-stop requires reopening/reapplying.
+
+Ring-segment access requires compatible Odin 3 HTR3212/I2C interfaces and the existing OEM privileged service. It installs no kernel driver or firmware image. Individual ring sections are not exposed on Odin 2. Exact register readback remains unavailable; protected stock settings and Raven's retained frame provide restoration.

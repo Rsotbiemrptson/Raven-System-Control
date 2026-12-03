@@ -22,12 +22,27 @@ static int discover(void){char model[PROP_VALUE_MAX];if(getuid()!=0||__system_pr
 int main(int argc,char **argv){
  if(discover()){puts("ERROR Compatible HTR3212 ring interfaces unavailable");return 1;}
  if(argc==2&&!strcmp(argv[1],"probe")){puts("OK HTR3212 physical segment mapping v1");return 0;}
- int stock=argc==4&&!strcmp(argv[1],"stock");if(stock){argc--;argv++;}
+ int chase=argc==5&&!strcmp(argv[1],"chase");const char *phase=chase?argv[4]:NULL;
+ if(chase&&(strlen(phase)!=3||phase[1]!=','||!strchr("0123s",phase[0])||!strchr("0123s",phase[2]))){puts("ERROR Invalid chase positions");return 1;}
+ int stock=argc==4&&!strcmp(argv[1],"stock");
+ int step=argc==4&&!strcmp(argv[1],"step");if(stock||step){argc--;argv++;}
+ if(chase){argc-=2;argv++;}
  if(argc!=3||strlen(argv[1])!=48||strlen(argv[2])!=3||argv[2][1]!=','||!strchr("01",argv[2][0])||!strchr("01",argv[2][2])||strspn(argv[1],"0123456789abcdefABCDEF")!=48){puts("ERROR Invalid segment request");return 1;}
  int failed=0;for(int s=0;s<2&&!failed;s++){
+  /* Animation changes channels only. It must never power up a sleeping/off
+     controller or rewrite the stock settings/retained full profile frame. */
+  if(step){
+   if(argv[2][s*2]=='0')continue;
+   uint8_t pwm[12],controls[12];segment_frame(argv[1],s,pwm,controls);
+   for(int c=0;c<12&&!failed;c++)if(reg(s,0x0d+c,pwm[c]))failed=1;
+   for(int c=0;c<12&&!failed;c++)if(reg(s,0x32+c,controls[c]))failed=1;
+   if(!failed&&reg(s,0x25,0))failed=1;
+   continue;
+  }
   if(!stock&&argv[2][s*2]=='0'){failed=syswrite(s,"enable","0\n");continue;}
   if(syswrite(s,"enable","1\n")||reg(s,0,0)){failed=1;break;}
   uint8_t pwm[12],controls[12];segment_frame(argv[1],s,pwm,controls);
+  if(chase&&phase[s*2]!='s')segment_chase_frame(argv[1],s,phase[s*2]-'0',pwm,controls);
   for(int c=0;c<12&&!failed;c++)if(reg(s,0x0d+c,pwm[c]))failed=1;
   for(int c=0;c<12&&!failed;c++)if(reg(s,0x32+c,controls[c]))failed=1;
   if(!failed&&(reg(s,0x25,0)||reg(s,0,argv[2][s*2]=='1'?1:0)))failed=1;

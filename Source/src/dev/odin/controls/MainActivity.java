@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
  private String points=CurvePoints.defaults(),fanChoice="Custom curve",ledChoice="Current LEDs",ledEditingName="";private int selectedStock=-1;private boolean editingLight=false;private String lastLED="",lastFan="";
  private String settingsReturnTab="Fan",backupSummary="Setup creates a protected recovery backup automatically.";
  private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private String fanSensor="cpu-average",fanRamp="off";private int fanRampRate=5;
  private Spinner ledProfilePicker;
  private PerformancePanel performance;
  private LinearLayout root,body,nav,actions;private TextView session,lightingStatusView,fanTemperatureView;
@@ -242,7 +243,7 @@ public final class MainActivity extends Activity {
   io.execute(()->{
    String label="Fan temperature: Unavailable";
    try{
-    String source=Root.run(this,"oem-sensor").substring(3).trim();
+    String source=selectedStock>=0||!Build.MODEL.equals("Odin3")?Root.run(this,"oem-sensor").substring(3).trim():fanSensor;
     if(!FanService.validTemperatureSource(source))throw new IllegalArgumentException("Invalid source");
     long value=Long.parseLong(Root.run(this,"fan-temperature "+source).substring(3).trim());
     if(value<=0||value>250)throw new IllegalArgumentException("Invalid temperature");
@@ -271,6 +272,15 @@ public final class MainActivity extends Activity {
    saveDraft();
   };
   if(stock){action("Apply profile",this::applyFan,true);action("Use Smart",()->applyStock(4),false);return;}
+  c.addView(text("Temperature source",14,TEXT));
+  Spinner sensorPicker=new Spinner(this);sensorPicker.setContentDescription("Fan temperature source");sensorPicker.setAdapter(adapter(FanOptions.SENSOR_LABELS));sensorPicker.setSelection(java.util.Arrays.asList(FanOptions.SENSORS).indexOf(fanSensor));c.addView(sensorPicker,new LinearLayout.LayoutParams(-1,dp(48)));
+  sensorPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){String value=FanOptions.SENSORS[pos];if(value.equals(fanSensor))return;fanSensor=value;fanTemperature="Fan temperature: Reading...";saveDraft();refreshFanTemperature();}});
+  c.addView(text("Changing the sensor keeps your curve. Adjust its temperatures for that source. Additional sensors require Odin 3.",12,MUTED));
+  c.addView(text("Fan speed ramp",14,TEXT));
+  Spinner rampPicker=new Spinner(this);rampPicker.setContentDescription("Fan speed ramp");rampPicker.setAdapter(adapter(FanOptions.RAMP_LABELS));rampPicker.setSelection(java.util.Arrays.asList(FanOptions.RAMPS).indexOf(fanRamp));c.addView(rampPicker,new LinearLayout.LayoutParams(-1,dp(48)));
+  rampPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){String value=FanOptions.RAMPS[pos];if(value.equals(fanRamp))return;fanRamp=value;saveDraft();}});
+  slider(c,"Ramp rate (% per second)",1,20,fanRampRate,n->{fanRampRate=n;saveDraft();});
+  c.addView(text("Custom cooling pauses for screen off and uses OEM Smart. It resumes with fresh sensor readings after wake. Motor startup and thermal fallback take priority over the ramp.",12,MUTED));
   Switch manualMode=new Switch(this);
   manualMode.setText("Manual speed");
   manualMode.setTextColor(TEXT);
@@ -326,7 +336,7 @@ public final class MainActivity extends Activity {
  void startFan(){
   try{validate();if(!prefs.getBoolean("fanControlEnabled",false))throw new IllegalArgumentException("Enable Fan Control in Rerun Guided Setup first.");if(!checked)throw new IllegalArgumentException("Rerun Guided Setup in Settings first.");if(zone.isEmpty())throw new IllegalArgumentException("The OEM temperature source is unavailable. Rerun Guided Setup.");}catch(Exception e){message(e.getMessage());return;}
   createFanNotificationChannel();
-  saveDraft();startForegroundService(new Intent(this,FanService.class).setAction("apply").putExtra("kind",kind).putExtra("points",points).putExtra("manual",manual).putExtra("profileName",fanChoice));
+  saveDraft();startForegroundService(new Intent(this,FanService.class).setAction("apply").putExtra("kind",kind).putExtra("points",points).putExtra("manual",manual).putExtra("sensor",fanSensor).putExtra("rampMode",fanRamp).putExtra("rampRate",fanRampRate).putExtra("profileName",fanChoice));
  }
  @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==SETUP_FAN_NOTIFICATIONS)runGuidedChecks();}
  String lightColor(int n){if(n>=4)return segmentData.optJSONObject(n-4).optString("color","FF8000");return n==0?left:n==1?right:n==2?sideLeft:sideRight;}
@@ -338,10 +348,13 @@ public final class MainActivity extends Activity {
  JSONObject withSegments(JSONObject j)throws JSONException{if(segmentMode)j.put("ringSegments",new JSONArray(segmentData.toString()));return j;}
  String lightLabel(int n){return n<4?new String[]{"Left stick","Right stick","Left side","Right side"}[n]:(n<8?"Left stick · ":"Right stick · ")+RingSegments.POSITIONS[(n-4)%4];}
  String colorRequest(int editing,String hex,int level,boolean every)throws Exception{
+  return colorRequest(editing,hex,level,every,true);
+ }
+ String colorRequest(int editing,String hex,int level,boolean every,boolean selectedOn)throws Exception{
   if(!segmentMode)return every?lightingRequest(new String[]{hex,hex,hex,hex},new int[]{level,level,level,level},"on"):(Build.MODEL.equals("Odin3")?"light-ring ":"light-one ")+editing+" "+hex+" "+level+(Build.MODEL.equals("Odin2")&&DeviceState.led(this).equals("System LEDs")?" system":"");
   JSONObject candidate=ledJSON();JSONArray a=RingSegments.read(candidate);
-  for(int n=0;n<8;n++)if(every||(editing>=4?n==editing-4:n/4==editing))a.getJSONObject(n).put("color",hex).put("brightness",level).put("enabled",true);
-  String mask=DeviceState.get(this,"joystick_light_enabled");if(!mask.matches("[01],[01]"))mask="0,0";int ring=editing>=4?(editing-4)/4:editing;String enabled=every?"11":ring==0?"1"+mask.charAt(2):""+mask.charAt(0)+"1";
+  for(int n=0;n<8;n++)if(every||(editing>=4?n==editing-4:n/4==editing))a.getJSONObject(n).put("color",hex).put("brightness",level).put("enabled",every||selectedOn);
+  String mask=DeviceState.get(this,"joystick_light_enabled");if(!mask.matches("[01],[01]"))mask="0,0";int ring=editing>=4?(editing-4)/4:editing;String enabled=every?"11":!selectedOn?mask:ring==0?"1"+mask.charAt(2):""+mask.charAt(0)+"1";
   return ProfileActions.ledRequest(candidate.put("ringSegments",a).put("lightMask",enabled+"00"),false);
  }
  void styleSegmentButton(Button button,int index){JSONObject part=segmentData.optJSONObject(index);boolean enabled=part.optBoolean("enabled",true);int color=enabled?Color.parseColor("#"+part.optString("color","FF8000")):0xff101719;button.setBackground(box(color,10));button.setTextColor(enabled&&Color.luminance(color)>.5?Color.BLACK:enabled?Color.WHITE:MUTED);}
@@ -380,7 +393,91 @@ public final class MainActivity extends Activity {
    runOnUiThread(()->{if(finished!=revision)return;busy=false;if(isFinishing()||isDestroyed())return;if(ledProfilePicker!=null)ledProfilePicker.setEnabled(true);lastLED=DeviceState.ledSignature(MainActivity.this);if(failure!=null){try{loadLED(new JSONObject(before));ledChoice=choice;ledEditingName=editing;saveDraft();}catch(Exception ignored){}lightingStatus="Segment change failed";draw();message(failure);}else{if(ledProfilePicker!=null)ledProfilePicker.setSelection(0);lightingStatus="Segment switches applied";if(lightingStatusView!=null)lightingStatusView.setText(lightingStatus);}});
   }
  }
+ void ringAlignment(int ring){
+  if(busy||LedProfileService.isApplying())return;
+  String key=ring==0?"ringRotationLeft":"ringRotationRight";
+  String[] choices={"0° · Default","90° clockwise","180° clockwise","270° clockwise","360° · Same as default"};
+  new AlertDialog.Builder(this).setTitle((ring==0?"Left":"Right")+" ring alignment")
+   .setSingleChoiceItems(choices,prefs.getInt(key,0),(dialog,which)->{
+    dialog.dismiss();if(busy||LedProfileService.isApplying())return;
+    busy=true;if(ledProfilePicker!=null)ledProfilePicker.setEnabled(false);
+    io.execute(()->{String error=null;try{Root.ringRotation(this,ring,which%4);}catch(Exception e){error=e.getMessage();}final String failure=error;
+     runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;lightingStatus=failure==null?"Ring alignment saved":"Ring alignment could not be applied";draw();if(failure!=null)message(failure);});});
+   }).setNegativeButton("Cancel",null).show();
+ }
+ void circularChase(int ring,boolean on){
+  if(busy||LedProfileService.isApplying()){draw();return;}
+  if(on&&!prefs.getBoolean("setupCompleteV2",false)){draw();guidedSetup();return;}
+  final String request;
+  try{request=on?ProfileActions.ledRequest(ledJSON(),false):null;}catch(Exception e){draw();message(e.getMessage());return;}
+  busy=true;if(ledProfilePicker!=null)ledProfilePicker.setEnabled(false);
+  io.execute(()->{String error=null;try{Root.ringChase(this,ring,on,request);if(on){DeviceState.ownLED(this,ledChoice.equals("Current LEDs")?"Custom LEDs":ledChoice);lastLED=DeviceState.ledSignature(this);}}catch(Exception e){error=e.getMessage();}final String failure=error;
+   runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;lightingStatus=failure==null?(on?"Ring animation enabled":"Ring animation off"):"Ring animation could not be changed";draw();if(failure!=null)message(failure);});});
+ }
+ void chooseRingEffect(int ring){
+  if(busy||LedProfileService.isApplying())return;
+  dialogBuilder().setTitle((ring==0?"Left":"Right")+" ring effect").setSingleChoiceItems(new String[]{"Single-color chase","Rotate colors"},Root.ringEffect(this,ring),(dialog,mode)->{
+   dialog.dismiss();if(busy||LedProfileService.isApplying())return;busy=true;
+   io.execute(()->{String error=null;try{Root.ringEffect(this,ring,mode);}catch(Exception e){error=e.getMessage();}final String failure=error;runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;draw();if(failure!=null)message(failure);});});
+  }).setNegativeButton("Cancel",null).show();
+ }
+ boolean ensureRingSegments(){
+  if(segmentMode)return true;
+  if(!prefs.getBoolean("segmentsSupported",false)){message("Run device checks to confirm compatible ring controllers.");return false;}
+  try{segmentData=RingSegments.uniform(ledJSON());segmentMode=true;markLEDsEdited();saveDraft();return true;}catch(Exception e){message(e.getMessage());return false;}
+ }
+ void outlined(Button b,boolean selected){int color=AppearanceColors.readable(accent,CARD);GradientDrawable bg=box(selected?accent:SURFACE,18);if(!selected)bg.setStroke(dp(1),color);b.setBackground(bg);b.setTextColor(selected?AppearanceColors.ink(accent):color);b.setSelected(selected);}
+ boolean ringHasMultipleColors(int ring){
+  try{JSONArray parts=RingSegments.read(ledJSON());String[] colors=new String[4];int[] levels=new int[4];boolean[] enabled=new boolean[4];for(int n=0;n<4;n++){JSONObject part=parts.getJSONObject(ring*4+n);colors[n]=part.getString("color");levels[n]=part.getInt("brightness");enabled[n]=part.getBoolean("enabled");}return SegmentColors.multipleColors(colors,levels,enabled);}catch(Exception e){return false;}
+ }
+ void ringSettings(int ring){
+  if(busy)return;
+  LinearLayout panel=column();panel.setPadding(dp(20),dp(8),dp(20),dp(12));
+  Switch rotate=new Switch(this),chase=new Switch(this),reverse=new Switch(this);Switch[] switches={rotate,chase,reverse};String[] labels={"Rotate colors","Chase","Counterclockwise"};
+  for(int n=0;n<3;n++){switches[n].setText(labels[n]);switches[n].setTextColor(TEXT);switches[n].setContentDescription((ring==0?"Left stick ":"Right stick ")+labels[n]);tintSwitch(switches[n]);panel.addView(switches[n],new LinearLayout.LayoutParams(-1,dp(44)));}
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);panel.addView(row);row.addView(text("Alignment",15,TEXT),new LinearLayout.LayoutParams(dp(110),dp(48)));
+  Spinner alignment=new Spinner(this){final Paint arrow=new Paint(3);@Override protected void dispatchDraw(Canvas canvas){super.dispatchDraw(canvas);arrow.setColor(TEXT);float x=getWidth()-dp(20),y=getHeight()/2f;Path path=new Path();path.moveTo(x-dp(5),y-dp(3));path.lineTo(x+dp(5),y-dp(3));path.lineTo(x,y+dp(3));path.close();canvas.drawPath(path,arrow);}};
+  alignment.setAdapter(adapter(new String[]{"0°","90°","180°","270°","360° (same as 0°)"}));alignment.setContentDescription((ring==0?"Left stick":"Right stick")+" alignment");GradientDrawable border=box(SURFACE,12);alignment.setBackground(border);alignment.setPaddingRelative(dp(12),0,dp(36),0);row.addView(alignment,new LinearLayout.LayoutParams(0,dp(48),1));
+  final boolean[] updating={false};final int[] pendingSelection={-1};String key=ring==0?"ringRotationLeft":"ringRotationRight";
+  Runnable refresh=()->{updating[0]=true;boolean running=Root.chaseOn(this,ring);int selection=pendingSelection[0]>=0?pendingSelection[0]:running?(Root.ringEffect(this,ring)==1?1:2):0;boolean rotating=selection==1;rotate.setChecked(rotating);chase.setChecked(selection==2);reverse.setChecked(Root.chaseReverse(this,ring));rotate.setEnabled(!busy&&(ringHasMultipleColors(ring)||rotating));rotate.setAlpha(rotate.isEnabled()?1:.45f);chase.setEnabled(!busy);reverse.setEnabled(!busy);alignment.setEnabled(!busy);if(!busy)alignment.setSelection(prefs.getInt(key,0));updating[0]=false;};
+  AlertDialog dialog=dialogBuilder().setTitle((ring==0?"Left":"Right")+" stick effects").setView(panel).setNegativeButton("Close",null).create();
+  java.util.function.IntConsumer apply=selection->{
+   if(busy||LedProfileService.isApplying()){refresh.run();return;}
+   if(selection>0&&!prefs.getBoolean("setupCompleteV2",false)){refresh.run();dialog.dismiss();guidedSetup();return;}
+   if(selection>0&&!ensureRingSegments()){refresh.run();return;}
+   final String request;try{request=selection>0?ProfileActions.ledRequest(ledJSON(),false):null;}catch(Exception e){refresh.run();message(e.getMessage());return;}
+   pendingSelection[0]=selection;busy=true;refresh.run();io.execute(()->{String error=null;try{Root.ringAnimation(this,ring,selection,request);if(selection>0){DeviceState.ownLED(this,ledChoice.equals("Current LEDs")?"Custom LEDs":ledChoice);lastLED=DeviceState.ledSignature(this);}}catch(Exception e){error=e.getMessage();}final String failure=error;runOnUiThread(()->{busy=false;pendingSelection[0]=-1;if(isFinishing()||isDestroyed())return;refresh.run();draw();if(failure!=null)message(failure);});});
+  };
+  rotate.setOnCheckedChangeListener((v,on)->{if(!updating[0])apply.accept(on?1:0);});chase.setOnCheckedChangeListener((v,on)->{if(!updating[0])apply.accept(on?2:0);});
+  reverse.setOnCheckedChangeListener((v,on)->{if(updating[0])return;if(busy){refresh.run();return;}prefs.edit().putBoolean(ring==0?"ringChaseLeftReverse":"ringChaseRightReverse",on).apply();});
+  alignment.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int index,long id){int turns=index%4;if(updating[0]||turns==prefs.getInt(key,0))return;if(busy){refresh.run();return;}busy=true;refresh.run();io.execute(()->{String error=null;try{Root.ringRotation(MainActivity.this,ring,turns);}catch(Exception e){error=e.getMessage();}final String failure=error;runOnUiThread(()->{busy=false;pendingSelection[0]=-1;if(isFinishing()||isDestroyed())return;refresh.run();draw();if(failure!=null)message(failure);});});}});
+  refresh.run();dialog.show();dialog.getWindow().setBackgroundDrawable(box(CARD,22));dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(440)),-2);
+ }
+ void setRingPower(int ring,boolean on){
+  if(busy||LedProfileService.isApplying()){draw();return;}
+  if(!prefs.getBoolean("setupCompleteV2",false)){draw();guidedSetup();return;}
+  final String before=lightMask,choice=ledChoice;setProfileLight(ring,on);busy=true;
+  io.execute(()->{String error=null;try{Root.run(this,"light-ring-enable "+(ring==0?"left":"right")+" "+(on?"1":"0"));String state=DeviceState.get(this,"joystick_light_enabled");DeviceState.ownLED(this,state.equals("0,0")?"Off":choice.equals("Current LEDs")?"Custom LEDs":choice);lastLED=DeviceState.ledSignature(this);}catch(Exception e){error=e.getMessage();}final String failure=error;runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;if(failure!=null)lightMask=before;else{String state=DeviceState.get(this,"joystick_light_enabled");if(state.matches("[01],[01]"))setProfileLight(ring,state.charAt(ring*2)=='1');markLEDsEdited();saveDraft();}draw();if(failure!=null)message(failure);});});
+ }
+ void compactLEDProfileRow(){
+  LinearLayout c=card("","");c.removeAllViews();c.setPadding(dp(12),dp(6),dp(12),dp(6));LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);c.addView(row);
+  EditText name=new EditText(this);name.setSingleLine();name.setTextColor(TEXT);name.setHintTextColor(MUTED);name.setHint("Profile name");name.setContentDescription("LED profile name");name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});String selected=savedNames(false).contains(ledChoice)?ledChoice:savedNames(false).contains(ledEditingName)?ledEditingName:"";name.setText(selected);row.addView(name,new LinearLayout.LayoutParams(0,dp(44),1));
+  Button save=control("Save profile",()->{try{String key=name.getText().toString().trim();if(key.isEmpty()||key.equals("Current LEDs")||key.equals("Custom curve")||key.endsWith(" · stock"))throw new IllegalArgumentException("Enter a profile name");JSONObject config=ledJSON();if(segmentMode)RingSegments.read(config);prefs.edit().putString("led:"+key,config.toString()).apply();ledChoice=key;ledEditingName=key;saveDraft();DeviceState.refreshTiles(this);draw();}catch(Exception e){message(e.getMessage());}},true);row.addView(save,new LinearLayout.LayoutParams(dp(108),dp(44)));
+  Button delete=control("Delete",()->dialogBuilder().setTitle("Delete "+selected+"?").setPositiveButton("Delete",(d,w)->{prefs.edit().remove("led:"+selected).apply();ledChoice="Current LEDs";ledEditingName="";saveDraft();draw();DeviceState.refreshTiles(this);}).setNegativeButton("Cancel",null).show(),false);delete.setEnabled(!selected.isEmpty());LinearLayout.LayoutParams del=new LinearLayout.LayoutParams(dp(78),dp(44));del.setMarginStart(dp(6));row.addView(delete,del);
+ }
+ void compactLights(){
+  LinearLayout c=card("LED profile","");c.setPadding(dp(14),dp(6),dp(14),dp(6));TextView heading=(TextView)c.getChildAt(0);c.removeView(heading);ledProfilePicker=profileSelector(c,false);c.removeView(ledProfilePicker);LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(heading,new LinearLayout.LayoutParams(dp(112),dp(44)));header.addView(ledProfilePicker,new LinearLayout.LayoutParams(0,dp(44),1));LinearLayout.LayoutParams profileRow=new LinearLayout.LayoutParams(-1,dp(44));profileRow.bottomMargin=dp(12);c.addView(header,profileRow);
+  LinearLayout rings=new LinearLayout(this);c.addView(rings);LedRingView[] previews=new LedRingView[2];
+  for(int n=0;n<2;n++){final int ring=n;final String editKey=ring==0?"segmentEditLeft":"segmentEditRight";final boolean editSegments=prefs.getBoolean(editKey,true);String label=n==0?"Left stick":"Right stick";LinearLayout column=column();column.setGravity(Gravity.CENTER_HORIZONTAL);rings.addView(column,new LinearLayout.LayoutParams(0,-2,1));int[] colors=new int[4],levels=new int[4];boolean[] enabled=new boolean[4];Runnable[] edits=new Runnable[4];
+   for(int pos=0;pos<4;pos++){final int section=4+ring*4+pos;JSONObject part=segmentData.optJSONObject(ring*4+pos);colors[pos]=Color.parseColor("#"+(part==null?lightColor(ring):part.optString("color","FF8000")));levels[pos]=part==null?lightBrightness[ring]:part.optInt("brightness",50);enabled[pos]=part==null||part.optBoolean("enabled",true);edits[pos]=()->{if(busy)return;if(!editSegments)editLight(ring);else if(ensureRingSegments())editLight(section);};}
+   previews[ring]=new LedRingView(this,label,colors,levels,enabled,SURFACE,TEXT,AppearanceColors.readable(accent,SURFACE),editSegments,"Effects",edits,()->ringSettings(ring));column.addView(previews[ring],new LinearLayout.LayoutParams(-1,dp(140)));
+   LinearLayout toggles=new LinearLayout(this);toggles.setGravity(Gravity.CENTER);column.addView(toggles,new LinearLayout.LayoutParams(-1,dp(40)));Switch power=new Switch(this);power.setText("Enable");power.setTextColor(TEXT);power.setContentDescription(label+" power");tintSwitch(power);power.setChecked(profileLightMask().charAt(ring)=='1');toggles.addView(power,new LinearLayout.LayoutParams(-2,dp(40)));power.setOnCheckedChangeListener((v,on)->setRingPower(ring,on));Switch editing=new Switch(this);editing.setText("Segments");editing.setTextColor(TEXT);editing.setContentDescription(label+" segment editing");tintSwitch(editing);editing.setChecked(editSegments);LinearLayout.LayoutParams editSize=new LinearLayout.LayoutParams(-2,dp(40));editSize.setMarginStart(dp(12));toggles.addView(editing,editSize);editing.setOnCheckedChangeListener((v,on)->{if(busy){v.setChecked(editSegments);return;}prefs.edit().putBoolean(editKey,on).apply();draw();});
+  }
+  compactLEDProfileRow();
+  final LinearLayout content=body;content.post(()->{if(content!=body||isFinishing()||isDestroyed())return;View viewport=(View)content.getParent();int actual=content.getPaddingTop()+content.getPaddingBottom();for(int i=0;i<content.getChildCount();i++){View child=content.getChildAt(i);LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)child.getLayoutParams();actual+=child.getMeasuredHeight()+p.topMargin+p.bottomMargin;}int size=Math.max(dp(104),Math.min(dp(144),dp(140)+viewport.getHeight()-actual));for(LedRingView preview:previews){android.view.ViewGroup.LayoutParams p=preview.getLayoutParams();p.height=size;preview.setLayoutParams(p);}});
+ }
  void lights(){
+  if(Build.MODEL.equals("Odin3")){compactLights();return;}
   boolean four=Build.MODEL.equals("Odin2");
   String[] labels={"Left stick","Right stick","Left side","Right side"};
   if(!four&&selectedLight>1)selectedLight=0;
@@ -398,6 +495,11 @@ public final class MainActivity extends Activity {
    enabled.setChecked(mask.charAt(target)=='1');
    light.addView(enabled,new LinearLayout.LayoutParams(-2,dp(48)));
    if(segmentMode&&target<2){LinearLayout sections=new LinearLayout(this);for(int pos=0;pos<4;pos++){final int index=target*4+pos,edit=index+4;LinearLayout section=column();Button pick=control(RingSegments.POSITIONS[pos],()->{if(!busy)editLight(edit);},false);pick.setTextSize(11);pick.setContentDescription(lightLabel(edit));GradientDrawable chip=box(Color.parseColor("#"+lightColor(edit)),10);pick.setBackground(chip);pick.setTextColor(Color.luminance(Color.parseColor("#"+lightColor(edit)))>.5?Color.BLACK:Color.WHITE);styleSegmentButton(pick,index);section.addView(pick,new LinearLayout.LayoutParams(-1,dp(48)));Switch active=new Switch(this);tintSwitch(active);active.setChecked(segmentData.optJSONObject(index).optBoolean("enabled",true));active.setContentDescription(lightLabel(edit)+" enabled in profile");section.addView(active,new LinearLayout.LayoutParams(-2,dp(40)));active.setOnCheckedChangeListener((v,on)->{if(segmentSwitches.change(index,on,active)){styleSegmentButton(pick,index);light.getChildAt(0).invalidate();enabled.setChecked(profileLightMask().charAt(target)=='1');}});sections.addView(section,new LinearLayout.LayoutParams(0,-2,1));}light.addView(sections);}
+   if(segmentMode&&target<2){final int ring=target;Button rotation=control("Alignment · "+(prefs.getInt(target==0?"ringRotationLeft":"ringRotationRight",0)*90)+"°",()->ringAlignment(ring),false);rotation.setContentDescription(labels[target]+" ring alignment");light.addView(rotation,new LinearLayout.LayoutParams(-1,dp(48)));}
+   if(segmentMode&&target<2){final int ring=target;Switch chase=new Switch(this);chase.setText("Animate ring");chase.setTextColor(TEXT);tintSwitch(chase);chase.setChecked(Root.chaseOn(this,ring));chase.setContentDescription(labels[target]+" animation");light.addView(chase);chase.setOnCheckedChangeListener((v,on)->circularChase(ring,on));
+    Button effect=control(Root.ringEffect(this,ring)==1?"Rotate colors":"Single-color chase",()->chooseRingEffect(ring),false);effect.setContentDescription(labels[target]+" animation effect");light.addView(effect,new LinearLayout.LayoutParams(-1,dp(48)));
+    Button direction=control(Root.chaseReverse(this,ring)?"Counterclockwise":"Clockwise",()->{if(busy||LedProfileService.isApplying())return;prefs.edit().putBoolean(ring==0?"ringChaseLeftReverse":"ringChaseRightReverse",!Root.chaseReverse(this,ring)).apply();draw();},false);direction.setContentDescription(labels[target]+" chase direction");light.addView(direction,new LinearLayout.LayoutParams(-1,dp(48)));
+   }
    enabled.setOnCheckedChangeListener((view,on)->{
     if(busy||LedProfileService.isApplying()){
      boolean previous=profileLightMask().charAt(target)=='1';
@@ -412,6 +514,7 @@ public final class MainActivity extends Activity {
    targets.addView(light,new LinearLayout.LayoutParams(0,-2,1));
   }
   c.addView(targets);
+  if(segmentMode)c.addView(text("Each ring has its own effect and direction. Rotate colors keeps the lit sections on. Chase moves the first lit section’s color and brightness around the ring. Disabled sections stay dark; animation pauses in standby. Turning animation off leaves the saved pattern still.",12,MUTED));
   c.addView(text(segmentMode?"Segment switches apply immediately and retain each section’s color and brightness. Save a profile to keep your choices.":"Use the switches to choose which LEDs the profile turns on. Tap a light to edit its color. Saving a color turns that light on.",12,MUTED));
   lightingStatusView=text(lightingStatus,13,MUTED);c.addView(lightingStatusView);
   profileCard(false);
@@ -440,14 +543,18 @@ public final class MainActivity extends Activity {
  }
  void editLight(int editing){
   editingLight=true;
+  final boolean[] selectedEnabled={editing<4||!segmentMode||segmentData.optJSONObject(editing-4).optBoolean("enabled",true)};
   String[] labels={"Left stick","Right stick","Left side","Right side"};LinearLayout editor=column();editor.setPadding(dp(24),dp(8),dp(24),dp(8));boolean narrow=getResources().getConfiguration().screenWidthDp<440;
   int initial=DEFAULT_ACCENT;try{initial=Color.parseColor("#"+lightColor(editing));}catch(Exception ignored){}
   ColorWheelView ledWheel=new ColorWheelView(this,initial,TEXT);ledWheel.setContentDescription("LED hue and saturation wheel");LinearLayout controls=new LinearLayout(this);controls.setOrientation(narrow?1:0);controls.addView(ledWheel,new LinearLayout.LayoutParams(dp(176),dp(176)));LinearLayout fields=column();fields.setPadding(narrow?0:dp(20),0,0,0);controls.addView(fields,narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
-  TextView swatch=text("",16,TEXT);swatch.setGravity(Gravity.CENTER);swatch.setContentDescription(lightLabel(editing)+" color preview");swatch.setBackground(box(initial,16));fields.addView(swatch,new LinearLayout.LayoutParams(-1,dp(40)));
+  TextView swatch=text("",16,TEXT);swatch.setGravity(Gravity.CENTER);swatch.setContentDescription(lightLabel(editing)+" color preview");swatch.setBackground(box(initial,16));LinearLayout sampleRow=new LinearLayout(this);sampleRow.setGravity(Gravity.CENTER_VERTICAL);fields.addView(sampleRow,new LinearLayout.LayoutParams(-1,dp(40)));sampleRow.addView(swatch,new LinearLayout.LayoutParams(0,dp(40),1));
+  Switch segmentPower=editing>=4&&segmentMode?new Switch(this):null;if(segmentPower!=null){segmentPower.setText("On");segmentPower.setTextColor(TEXT);segmentPower.setContentDescription(lightLabel(editing)+" enabled");tintSwitch(segmentPower);segmentPower.setChecked(selectedEnabled[0]);LinearLayout.LayoutParams powerSize=new LinearLayout.LayoutParams(-2,dp(40));powerSize.setMarginStart(dp(12));sampleRow.addView(segmentPower,powerSize);}
   EditText rgb=new EditText(this);rgb.setSingleLine();rgb.setTextColor(TEXT);rgb.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);rgb.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);rgb.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(7)});rgb.setContentDescription(lightLabel(editing)+" hex color");fields.addView(rgb,new LinearLayout.LayoutParams(-1,dp(48)));
   final int[] level={lightLevel(editing)};TextView brightnessCaption=text("Brightness: "+level[0]+"%",12,MUTED);fields.addView(brightnessCaption);SeekBar dimmer=new SeekBar(this);tintSlider(dimmer);dimmer.setMax(100);dimmer.setProgress(level[0]);dimmer.setContentDescription("Light brightness");fields.addView(dimmer,new LinearLayout.LayoutParams(-1,dp(40)));editor.addView(controls);
   LinearLayout presets=new LinearLayout(this);for(int color:COLOR_PRESETS){Button preset=colorPreset(color,()->ledWheel.setColor(color));preset.setContentDescription(String.format(Locale.ROOT,"LED preset #%06X",color&0xffffff));presets.addView(preset,new LinearLayout.LayoutParams(0,dp(42),1));}editor.addView(presets);
   RingPreview preview=Build.MODEL.equals("Odin3")&&prefs.getBoolean("setupCompleteV2",false)?new RingPreview(editing,rgb):null;
+  if(preview!=null)preview.selectedOn=selectedEnabled[0];
+  if(segmentPower!=null)segmentPower.setOnCheckedChangeListener((v,on)->{if(busy){v.setChecked(selectedEnabled[0]);return;}selectedEnabled[0]=on;if(preview!=null){preview.selectedOn=on;preview.schedule(rgb.getText().toString(),level[0]);}});
   final boolean[] updating={false};
   ledWheel.changed=color->{
    String hex=String.format(Locale.ROOT,"#%06X",color&0xffffff);
@@ -476,8 +583,7 @@ public final class MainActivity extends Activity {
   Button cancel=control("Cancel",()->{},false);
   Button defaults=control("Default",()->ledWheel.setColor(DEFAULT_ACCENT),false);
   Button save=control("Save",()->{},false);
-  Button applyAll=control("Apply to all lights",()->{},false);
-  Button[] footerButtons={cancel,defaults,save,applyAll};
+  Button[] footerButtons={cancel,defaults,save};
   int footerAccent=AppearanceColors.readable(accent,CARD);
   for(Button button:footerButtons){
    GradientDrawable outline=box(CARD,24);
@@ -485,7 +591,7 @@ public final class MainActivity extends Activity {
    button.setBackground(outline);
    button.setTextColor(footerAccent);
    button.setPadding(dp(6),dp(4),dp(6),dp(4));
-   LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,dp(44),button==applyAll?1.8f:1f);
+   LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,dp(44),1);
    if(button!=cancel)size.setMarginStart(dp(6));
    footer.addView(button,size);
   }
@@ -506,15 +612,15 @@ public final class MainActivity extends Activity {
    cancel.setOnClickListener(v->{if(!busy)dialog.dismiss();});
    java.util.function.Consumer<Boolean> apply=every->{
     if(busy)return;String hex=rgb.getText().toString().replace("#","").toUpperCase(Locale.ROOT);if(!hex.matches("[A-Fa-f0-9]{6}")){rgb.setError("Enter six RGB hex digits");return;}
-    final int appliedLevel=level[0];
-    Runnable commit=()->{if(segmentMode){try{for(int n=0;n<8;n++)if(every||(editing>=4?n==editing-4:n/4==editing))segmentData.getJSONObject(n).put("color",hex).put("brightness",appliedLevel).put("enabled",true);}catch(Exception e){message(e.getMessage());}}markLEDsEdited();if(every){for(int n=0;n<(Build.MODEL.equals("Odin2")?4:2);n++){lightColor(n,hex);lightBrightness[n]=appliedLevel;}lightMask="1111";}else{lightColor(editing,hex);lightLevel(editing,appliedLevel);setProfileLight(editing>=4?(editing-4)/4:editing,true);}saveDraft();dialog.dismiss();draw();};
+    final int appliedLevel=level[0];final boolean appliedEnabled=every||selectedEnabled[0];
+    Runnable commit=()->{if(segmentMode){try{for(int n=0;n<8;n++)if(every||(editing>=4?n==editing-4:n/4==editing))segmentData.getJSONObject(n).put("color",hex).put("brightness",appliedLevel).put("enabled",appliedEnabled);}catch(Exception e){message(e.getMessage());}}markLEDsEdited();if(every){for(int n=0;n<(Build.MODEL.equals("Odin2")?4:2);n++){lightColor(n,hex);lightBrightness[n]=appliedLevel;}lightMask="1111";}else{lightColor(editing,hex);lightLevel(editing,appliedLevel);if(appliedEnabled)setProfileLight(editing>=4?(editing-4)/4:editing,true);normalizeSegmentRingMask();}saveDraft();dialog.dismiss();draw();};
     if(preview!=null)preview.pause();
     busy=true;dialog.setCancelable(false);for(Button button:footerButtons)button.setEnabled(false);save.setText("Saving…");
     final boolean analogBefore=ProfileActions.groupOn(this,true),sideBefore=ProfileActions.groupOn(this,false);
-    final String request;try{request=colorRequest(editing,hex,appliedLevel,every);}catch(Exception e){busy=false;dialog.setCancelable(true);for(Button button:footerButtons)button.setEnabled(true);save.setText("Save");rgb.setError(e.getMessage());return;}
+    final String request;try{request=colorRequest(editing,hex,appliedLevel,every,appliedEnabled);}catch(Exception e){busy=false;dialog.setCancelable(true);for(Button button:footerButtons)button.setEnabled(true);save.setText("Save");rgb.setError(e.getMessage());return;}
     io.execute(()->{String error=null;try{Root.run(this,request);if(preview!=null)preview.committed=true;if(every||Build.MODEL.equals("Odin3"))DeviceState.ownLED(this,"Custom LEDs");else DeviceState.ownSingleLED(this,editing,analogBefore,sideBefore);lastLED=DeviceState.ledSignature(this);}catch(Exception e){error=e.getMessage();}final String failure=error;runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;if(failure==null){lightingStatus=every?"Lighting colors applied":lightLabel(editing)+" color applied";commit.run();}else{if(preview!=null)preview.enabled=true;dialog.setCancelable(true);for(Button button:footerButtons)button.setEnabled(true);save.setText("Save");rgb.setError(failure);}});});
    };
-   save.setOnClickListener(v->apply.accept(false));applyAll.setOnClickListener(v->apply.accept(true));
+   save.setOnClickListener(v->apply.accept(false));
   });
   dialog.show();
  }
@@ -522,7 +628,7 @@ public final class MainActivity extends Activity {
  private final class RingPreview {
   final int ring;
   final EditText field;
-  boolean enabled,scheduled,inFlight,closed;
+  boolean enabled,scheduled,inFlight,closed,selectedOn=true;
   volatile boolean committed;
   String nextCommand;
   String original,previewSignature,originalSegments="",originalFallback;
@@ -553,7 +659,7 @@ public final class MainActivity extends Activity {
   RingPreview(int ring,EditText field){this.ring=ring;this.field=field;}
   void schedule(String hex,int level){
    if(!enabled||!hex.matches("#?[A-Fa-f0-9]{6}"))return;
-   try{nextCommand=colorRequest(ring,hex.replace("#",""),level,false);}catch(Exception e){field.setError(e.getMessage());return;}
+   try{nextCommand=colorRequest(ring,hex.replace("#",""),level,false,selectedOn);}catch(Exception e){field.setError(e.getMessage());return;}
    queue();
   }
   void queue(){
@@ -597,9 +703,9 @@ public final class MainActivity extends Activity {
  ArrayList<String> choices(boolean fan){ArrayList<String> names=new ArrayList<>();if(fan)Collections.addAll(names,"Custom curve","Quiet · stock","Smart · stock","Sport · stock");else names.add("Current LEDs");names.addAll(savedNames(fan));return names;}
  Spinner profileSelector(LinearLayout c,boolean fan){ArrayList<String> names=choices(fan);Spinner picker=new Spinner(this){final Paint arrow=new Paint(3);@Override protected void dispatchDraw(Canvas canvas){super.dispatchDraw(canvas);arrow.setColor(MUTED);float x=getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?dp(20):getWidth()-dp(20),y=getHeight()/2f;Path path=new Path();path.moveTo(x-dp(5),y-dp(3));path.lineTo(x+dp(5),y-dp(3));path.lineTo(x,y+dp(3));path.close();canvas.drawPath(path,arrow);}};picker.setContentDescription(fan?"Fan profile":"LED profile");GradientDrawable outline=box(SURFACE,12);outline.setStroke(dp(1),MUTED);picker.setBackground(outline);picker.setPaddingRelative(dp(12),0,dp(36),0);String[] shown=new String[names.size()];for(int n=0;n<shown.length;n++)shown[n]=fan?ProfileActions.displayName(names.get(n)):names.get(n);picker.setAdapter(adapter(shown));String selection=fan?fanChoice:ledChoice;picker.setSelection(Math.max(0,names.indexOf(selection)));c.addView(picker,new LinearLayout.LayoutParams(-1,dp(48)));picker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int index,long id){String name=names.get(index);if(name.equals(fan?fanChoice:ledChoice))return;if(!fan&&(busy||LedProfileService.isApplying())){picker.setSelection(Math.max(0,names.indexOf(ledChoice)));return;}try{selectProfile(fan,name);saveDraft();draw();if(!fan&&!name.equals("Current LEDs"))turnOnLEDs();}catch(Exception e){picker.setSelection(Math.max(0,names.indexOf(fan?fanChoice:ledChoice)));message("Profile could not be loaded: "+e.getMessage());}}});return picker;}
  void selectProfile(boolean fan,String name)throws Exception{if(fan){int stock=name.equals("Quiet · stock")?1:name.equals("Smart · stock")?4:name.equals("Sport · stock")?5:-1;if(stock>=0){fanChoice=name;selectedStock=stock;kind="curve";return;}if(name.equals("Custom curve")){fanChoice=name;selectedStock=-1;kind="curve";return;}loadFan(new JSONObject(prefs.getString("fan:"+name,"{}")));fanChoice=name;}else{ledChoice=name;ledEditingName=name.equals("Current LEDs")?"":name;if(!name.equals("Current LEDs"))loadLED(new JSONObject(prefs.getString("led:"+name,"{}")));}}
- JSONObject fanJSON()throws JSONException{return new JSONObject().put("points",points).put("kind",kind).put("manual",manual).put("zone",zone).put("stockMode",selectedStock);}
+ JSONObject fanJSON()throws JSONException{return new JSONObject().put("sensor",fanSensor).put("rampMode",fanRamp).put("rampRate",fanRampRate).put("points",points).put("kind",kind).put("manual",manual).put("zone",zone).put("stockMode",selectedStock);}
  JSONObject ledJSON()throws JSONException{return withSegments(new JSONObject().put("left",left).put("right",right).put("sideLeft",sideLeft).put("sideRight",sideRight).put("sideLights",sideLights).put("lightMask",lightMask).put("lightingZones",1).put("lightBrightness",new JSONArray().put(lightBrightness[0]).put(lightBrightness[1]).put(lightBrightness[2]).put(lightBrightness[3])));}
- void loadFan(JSONObject j){String candidate=j.optString("points",CurvePoints.defaults());CurvePoints.parse(candidate,true);int requested=FanCurve.manual(j.optInt("manual",55),true);String requestedKind=j.optString("kind","curve").equals("manual")?"manual":"curve";points=candidate;kind=requestedKind;manual=requested;zone=prefs.getString("oemZone",zone);selectedStock=-1;}
+ void loadFan(JSONObject j){fanSensor=FanOptions.sensor(j);fanRamp=FanOptions.ramp(j);fanRampRate=FanOptions.rate(j);String candidate=j.optString("points",CurvePoints.defaults());CurvePoints.parse(candidate,true);int requested=FanCurve.manual(j.optInt("manual",55),true);String requestedKind=j.optString("kind","curve").equals("manual")?"manual":"curve";points=candidate;kind=requestedKind;manual=requested;zone=prefs.getString("oemZone",zone);selectedStock=-1;}
  void loadLED(JSONObject j){if(RingSegments.present(j)&&!Build.MODEL.equals("Odin3"))throw new IllegalArgumentException("This profile uses Odin 3 ring segments.");left=j.optString("left","FF8000");right=j.optString("right",left);sideLeft=j.optString("sideLeft",left);sideRight=j.optString("sideRight",right);lightMask=ProfileActions.lightMask(j);sideLights=j.optString("sideLights","keep");if(!sideLights.equals("on")&&!sideLights.equals("off"))sideLights="keep";JSONArray levels=j.optJSONArray("lightBrightness");for(int n=0;n<4;n++)lightBrightness[n]=Math.max(0,Math.min(100,levels==null?j.optInt("brightness",50):levels.optInt(n,50)));loadSegments(j);}
  void profileCard(boolean fan){LinearLayout c=card("Save profile","");EditText name=new EditText(this);name.setSingleLine();name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);name.setTextColor(TEXT);name.setHintTextColor(MUTED);name.setHint(fan?"Fan profile name":"LED profile name");name.setContentDescription(fan?"Fan profile name":"LED profile name");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});String current=fan?fanChoice:ledChoice;if(savedNames(fan).contains(current))name.setText(current);else if(!fan&&savedNames(false).contains(ledEditingName))name.setText(ledEditingName);c.addView(name);
   button(c,fan?"Save & apply fan profile":"Save LED profile",()->{try{String key=name.getText().toString().trim();if(fan&&key.matches("(?i)(quiet|smart|sport)"))throw new IllegalArgumentException("Stock profiles are read-only. Choose a different name for your custom profile.");if(key.isEmpty())throw new IllegalArgumentException("Enter a profile name");if(key.equals("Custom curve")||key.equals("Current LEDs")||key.endsWith(" · stock"))throw new IllegalArgumentException("Choose a different profile name");if(fan){validate();prefs.edit().putString("fan:"+key,fanJSON().toString()).apply();fanChoice=key;}else{for(int n=0;n<4;n++)if(!lightColor(n).matches("[A-Fa-f0-9]{6}"))throw new IllegalArgumentException("Use valid LED colors");lightMask=profileLightMask();prefs.edit().putString("led:"+key,ledJSON().toString()).apply();ledChoice=key;ledEditingName=key;}saveDraft();draw();DeviceState.refreshTiles(this);if(fan)applyFan();else lightingStatus="LED profile saved";}catch(Exception e){message(e.getMessage());}},true);
@@ -640,8 +746,8 @@ public final class MainActivity extends Activity {
  void message(String s){dialogBuilder().setMessage(DeviceState.backupDate(s)).setPositiveButton("OK",null).show();}
  android.widget.ArrayAdapter<String> adapter(String[] items){android.widget.ArrayAdapter<String> a=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,items);return a;}
  void validate(){if(!extendedFanRange()&&CurvePoints.needsExtended(points,manual))throw new IllegalArgumentException("Enable Extended fan speed range in Settings → Advanced to apply this profile.");CurvePoints.parse(points,extendedFanRange());FanCurve.manual(manual,extendedFanRange());}
- JSONObject json()throws JSONException{return withSegments(new JSONObject().put("points",points).put("stockMode",selectedStock).put("fanChoice",fanChoice).put("ledChoice",ledChoice).put("ledEditingName",ledEditingName).put("off",off).put("on",on).put("full",full).put("low",low).put("high",high).put("manual",manual).put("brightness",lightBrightness[0]).put("lightBrightness",new JSONArray().put(lightBrightness[0]).put(lightBrightness[1]).put(lightBrightness[2]).put(lightBrightness[3])).put("left",left).put("right",right).put("kind",kind).put("zone",zone).put("sideLights",sideLights).put("lightMask",lightMask).put("lightingZones",1).put("sideLeft",sideLeft).put("sideRight",sideRight));}
- void load(JSONObject j){points=j.optString("points",legacyPoints(j));try{CurvePoints.parse(points,true);}catch(Exception ignored){points=CurvePoints.defaults();}selectedStock=j.optInt("stockMode",-1);fanChoice=j.optString("fanChoice","Custom curve");ledChoice=j.optString("ledChoice","Current LEDs");ledEditingName=j.optString("ledEditingName","");off=j.optInt("off",45);on=j.optInt("on",50);full=j.optInt("full",75);low=j.optInt("low",50);high=j.optInt("high",70);manual=j.optInt("manual",55);try{FanCurve.manual(manual,true);}catch(Exception e){manual=55;}brightness=j.optInt("brightness",50);left=j.optString("left","FF8000");right=j.optString("right","FF8000");kind=j.optString("kind","curve");zone=j.optString("zone","");lightMask=ProfileActions.lightMask(j);sideLights=j.optString("sideLights","keep");if(!sideLights.equals("on")&&!sideLights.equals("off"))sideLights="keep";if(j.optInt("lightingZones",0)==0&&Build.MODEL.equals("Odin2"))right=left;sideLeft=j.optString("sideLeft",left);sideRight=j.optString("sideRight",right);JSONArray levels=j.optJSONArray("lightBrightness");for(int n=0;n<4;n++)lightBrightness[n]=Math.max(0,Math.min(100,levels==null?brightness:levels.optInt(n,brightness)));loadSegments(j);normalizeLEDChoice();}
+ JSONObject json()throws JSONException{return withSegments(new JSONObject().put("sensor",fanSensor).put("rampMode",fanRamp).put("rampRate",fanRampRate).put("points",points).put("stockMode",selectedStock).put("fanChoice",fanChoice).put("ledChoice",ledChoice).put("ledEditingName",ledEditingName).put("off",off).put("on",on).put("full",full).put("low",low).put("high",high).put("manual",manual).put("brightness",lightBrightness[0]).put("lightBrightness",new JSONArray().put(lightBrightness[0]).put(lightBrightness[1]).put(lightBrightness[2]).put(lightBrightness[3])).put("left",left).put("right",right).put("kind",kind).put("zone",zone).put("sideLights",sideLights).put("lightMask",lightMask).put("lightingZones",1).put("sideLeft",sideLeft).put("sideRight",sideRight));}
+ void load(JSONObject j){try{fanSensor=FanOptions.sensor(j);fanRamp=FanOptions.ramp(j);fanRampRate=FanOptions.rate(j);}catch(Exception invalid){fanSensor="cpu-average";fanRamp="off";fanRampRate=5;}points=j.optString("points",legacyPoints(j));try{CurvePoints.parse(points,true);}catch(Exception ignored){points=CurvePoints.defaults();}selectedStock=j.optInt("stockMode",-1);fanChoice=j.optString("fanChoice","Custom curve");ledChoice=j.optString("ledChoice","Current LEDs");ledEditingName=j.optString("ledEditingName","");off=j.optInt("off",45);on=j.optInt("on",50);full=j.optInt("full",75);low=j.optInt("low",50);high=j.optInt("high",70);manual=j.optInt("manual",55);try{FanCurve.manual(manual,true);}catch(Exception e){manual=55;}brightness=j.optInt("brightness",50);left=j.optString("left","FF8000");right=j.optString("right","FF8000");kind=j.optString("kind","curve");zone=j.optString("zone","");lightMask=ProfileActions.lightMask(j);sideLights=j.optString("sideLights","keep");if(!sideLights.equals("on")&&!sideLights.equals("off"))sideLights="keep";if(j.optInt("lightingZones",0)==0&&Build.MODEL.equals("Odin2"))right=left;sideLeft=j.optString("sideLeft",left);sideRight=j.optString("sideRight",right);JSONArray levels=j.optJSONArray("lightBrightness");for(int n=0;n<4;n++)lightBrightness[n]=Math.max(0,Math.min(100,levels==null?brightness:levels.optInt(n,brightness)));loadSegments(j);normalizeLEDChoice();}
  void saveDraft(){try{prefs.edit().putString("draft",json().toString()).apply();}catch(Exception ignored){}}
  final class LEDTarget extends View {
   final Paint paint=new Paint(3);final int target;final String label;
