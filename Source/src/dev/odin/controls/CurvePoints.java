@@ -16,6 +16,34 @@ final class CurvePoints {
  }
  static boolean needsExtended(String value,int manual){parse(value,true);FanCurve.manual(manual,true);try{parse(value);FanCurve.manual(manual);return false;}catch(IllegalArgumentException e){return true;}}
  static String encode(int[][] p){StringBuilder s=new StringBuilder();for(int[] v:p){if(s.length()>0)s.append(',');s.append(v[0]).append(':').append(v[1]);}return s.toString();}
+ static String insert(String value,int temperature,int speed,boolean extended){
+  int[][] original=parse(value,extended);
+  if(original.length==8)throw new IllegalArgumentException("A curve can have up to eight points");
+  if(temperature<35||temperature>78)throw new IllegalArgumentException("Add points between 35 and 78°C");
+  int index=0;while(index<original.length&&original[index][0]<temperature)index++;
+  if(index<original.length&&original[index][0]==temperature)throw new IllegalArgumentException("There is already a point at this temperature");
+  int minimum=extended?10:50,maximum=extended?100:70;
+  speed=speed==0?0:Math.max(minimum,Math.min(maximum,speed));
+  speed=Math.max(index==0?0:original[index-1][1],Math.min(index==original.length?maximum:original[index][1],speed));
+  int[][] next=new int[original.length+1][2];
+  for(int n=0;n<next.length;n++)next[n]=n==index?new int[]{temperature,speed}:original[n<index?n:n-1].clone();
+  String result=encode(next);parse(result,extended);return result;
+ }
+ static String addPoint(String value,boolean extended){
+  int[][] p=parse(value,extended);
+  if(p.length>=8)throw new IllegalArgumentException("A curve can have up to eight points");
+  int best=-1,score=-1;
+  for(int i=1;i<p.length;i++){
+   int gap=p[i][0]-p[i-1][0];if(gap<2)continue;
+   // Prefer splitting the running part of the line, retaining the off/on boundary.
+   int candidate=gap+(p[i-1][1]>0?100:0);
+   if(candidate>score){best=i;score=candidate;}
+  }
+  if(best<0)throw new IllegalArgumentException("There is no temperature space for another point");
+  int[] left=p[best-1],right=p[best];int t=left[0]+(right[0]-left[0])/2;
+  int speed=left[1]==0?0:left[1]+(right[1]-left[1])*(t-left[0])/(right[0]-left[0]);
+  return insert(value,t,speed,extended);
+ }
  static int percent(double temp,boolean wasOn,String value){
   return percent(temp,wasOn,value,false);
  }

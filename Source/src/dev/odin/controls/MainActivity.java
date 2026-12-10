@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
  private Handler timer=new Handler(Looper.getMainLooper());
  private final Runnable tick=new Runnable(){public void run(){syncLEDs();syncFan();refreshFanTemperature();if(performanceVisible())performance.refresh();timer.postDelayed(this,3000);}};
  @Override public void onCreate(Bundle state){
-  prefs=getSharedPreferences("profile",0);loadAppearance();super.onCreate(state);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(lightTheme?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);if(!prefs.getBoolean("orangeBrandingV1",false)){android.content.SharedPreferences.Editor update=prefs.edit().putBoolean("orangeBrandingV1",true);if(prefs.getInt("accentColor",DEFAULT_ACCENT)==0xff15a5fc)update.remove("accentColor");update.apply();}accent=prefs.getInt("accentColor",DEFAULT_ACCENT);backupSummary=prefs.getString("recoveryBackupSummary",backupSummary);
+  prefs=getSharedPreferences("profile",0);loadAppearance();super.onCreate(state);getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);getWindow().getDecorView().setSystemUiVisibility(lightTheme?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);if(!prefs.getBoolean("orangeBrandingV1",false)){android.content.SharedPreferences.Editor update=prefs.edit().putBoolean("orangeBrandingV1",true);if(prefs.getInt("accentColor",DEFAULT_ACCENT)==0xff15a5fc)update.remove("accentColor");update.apply();}accent=prefs.getInt("accentColor",DEFAULT_ACCENT);backupSummary=prefs.getString("recoveryBackupSummary",backupSummary);
   performance=new PerformancePanel(this,prefs,io);
   try{load(new JSONObject(prefs.getString("draft","{}")));}catch(Exception ignored){}
   if(state!=null){tab=state.getString("tab","Fan");settingsReturnTab=state.getString("settingsReturn","Fan");}routeTilePreferences();checked=false;migrateProfiles();lastLED=prefs.getString("ledObserved",prefs.contains("draft")?DeviceState.ledSignature(this):"");lastFan=DeviceState.get(this,"fan_mode");draw();if(!prefs.getBoolean("setupCompleteV2",false))timer.post(()->{if(!isFinishing()&&!isDestroyed())guidedSetup();});else io.execute(()->{try{readHardware();}catch(Exception ignored){}checkRecoveryFirmware();runOnUiThread(()->{if(!isFinishing()){syncLEDs();if(firmwareRecoveryPending)showFirmwareRecoveryNotice();else openQuickProfile();}});});
@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
  void draw(){
   boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
   session=null;lightingStatusView=null;fanTemperatureView=null;root=new LinearLayout(this);root.setOrientation(landscape?0:1);root.setBackgroundColor(BG);setContentView(root);
-  root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|(Build.VERSION.SDK_INT>=35?WindowInsets.Type.ime():0));v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});root.requestApplyInsets();
+
   nav=new LinearLayout(this);nav.setOrientation(landscape?1:0);nav.setPadding(dp(12),dp(12),dp(12),dp(12));nav.setBackgroundColor(SURFACE);
   if(landscape){LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);ImageView emblem=new ImageView(this);emblem.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));emblem.setContentDescription("Raven System Control");brand.addView(emblem,new LinearLayout.LayoutParams(dp(40),dp(40)));TextView name=text("Raven\nSystem Control",16,TEXT);name.setTypeface(null,Typeface.BOLD);name.setPadding(dp(7),0,0,0);brand.addView(name,new LinearLayout.LayoutParams(0,-2,1));nav.addView(brand,new LinearLayout.LayoutParams(-1,-2));nav.addView(new View(this),new LinearLayout.LayoutParams(1,dp(22)));root.addView(nav,new LinearLayout.LayoutParams(dp(156),-1));}
   LinearLayout page=column();page.setPadding(dp(22),dp(12),dp(22),dp(12));root.addView(page,new LinearLayout.LayoutParams(landscape?0:-1,landscape?-1:0,1));
@@ -104,6 +104,30 @@ public final class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body=column();body.setPadding(0,dp(6),0,0);scroll.addView(body);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   actions=new LinearLayout(this);actions.setPadding(0,dp(8),0,0);actions.setVisibility(View.GONE);page.addView(actions,new LinearLayout.LayoutParams(-1,-2));
   for(String nameTab:new String[]{"Fan","LEDs","Performance"}){Button b=control(nameTab,()->{saveDraft();tab=nameTab;draw();},nameTab.equals(tab));LinearLayout.LayoutParams lp=landscape?new LinearLayout.LayoutParams(-1,dp(48)):new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(landscape?0:dp(3),0,landscape?0:dp(3),landscape?dp(8):0);nav.addView(b,lp);}if(!landscape)root.addView(nav,new LinearLayout.LayoutParams(-1,dp(72)));
+  // Paint the full window; apply safe areas inside each panel so the sidebar
+  // background continues behind the system bars without obscuring its buttons.
+  final LinearLayout navigation=nav;
+  root.setOnApplyWindowInsetsListener((v,insets)->{
+   android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+   int keyboard=insets.getInsets(WindowInsets.Type.ime()).bottom;
+   int bottom=keyboard>0?0:safe.bottom;
+   v.setPadding(0,0,0,keyboard);
+   if(landscape){
+    boolean rtl=v.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL;
+    int outer=rtl?safe.right:safe.left;
+    navigation.setPadding(dp(12)+(rtl?0:outer),dp(12)+safe.top,dp(12)+(rtl?outer:0),dp(12)+bottom);
+    LinearLayout.LayoutParams size=(LinearLayout.LayoutParams)navigation.getLayoutParams();
+    int width=dp(156)+outer;if(size.width!=width){size.width=width;navigation.setLayoutParams(size);}
+    page.setPadding(dp(22)+(rtl?safe.left:0),dp(12)+safe.top,dp(22)+(rtl?0:safe.right),dp(12)+bottom);
+   }else{
+    navigation.setPadding(dp(12)+safe.left,dp(12),dp(12)+safe.right,dp(12)+bottom);
+    LinearLayout.LayoutParams size=(LinearLayout.LayoutParams)navigation.getLayoutParams();
+    int height=dp(72)+bottom;if(size.height!=height){size.height=height;navigation.setLayoutParams(size);}
+    page.setPadding(dp(22)+safe.left,dp(12)+safe.top,dp(22)+safe.right,dp(12));
+   }
+   return insets;
+  });
+  root.requestApplyInsets();
   if(tab.equals("Fan"))fan();else if(tab.equals("LEDs"))lights();else if(tab.equals("Performance"))performance.show(TEXT,MUTED,SURFACE,accent);else if(tab.equals("Settings"))settings();else device();
  }
  boolean performanceVisible(){return resumed&&tab.equals("Performance");}
@@ -259,28 +283,23 @@ public final class MainActivity extends Activity {
   fanTemperatureView=text(fanTemperature,14,AppearanceColors.readable(accent,CARD));fanReadings.addView(fanTemperatureView,new LinearLayout.LayoutParams(-2,-2));
   session=text(fanStatus(FanService.status),14,AppearanceColors.readable(accent,CARD));LinearLayout.LayoutParams activeLayout=new LinearLayout.LayoutParams(0,-2,1);activeLayout.setMargins(dp(16),0,0,0);fanReadings.addView(session,activeLayout);refreshFanTemperature();
   boolean stock=selectedStock>=0;
-  TextView hint=text(stock?"Stock profile · read only. Select Custom curve to edit.":"Drag points to set temperature and fan speed. Changes stay in the draft until applied.",12,MUTED);
-  c.addView(hint);
+  TextView hint=text(stock?"Stock profile · read only. Select Custom curve to edit.":"Drag points, or hold the graph to add a point. Changes stay in the draft until applied.",12,MUTED);
   FanGraph graph=new FanGraph(this,points,accent,TEXT,lightTheme?0xffd5d8e0:0xff48505c,extended);
+  LinearLayout graphTools=new LinearLayout(this);graphTools.setGravity(Gravity.CENTER_VERTICAL);graphTools.addView(hint,new LinearLayout.LayoutParams(0,-2,1));
+  Button addPoint=stock?null:control("Add point",graph::addPoint,false);
+  if(addPoint!=null){addPoint.setContentDescription("Add fan curve point");addPoint.setBackground(box(SURFACE,12));LinearLayout.LayoutParams addSize=new LinearLayout.LayoutParams(dp(108),dp(40));addSize.setMarginStart(dp(8));graphTools.addView(addPoint,addSize);}c.addView(graphTools);
   if(stock)showStockReference(graph,hint,selectedStock);
-  else if(kind.equals("manual"))graph.reference(flatFanOutput(manual));
+  else if(kind.equals("manual"))graph.manual(manual);
   c.addView(graph,new LinearLayout.LayoutParams(-1,dp(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?170:220)));
   graph.active(!rangeLocked);
+  updateFanPointControls(graph,hint,addPoint);
   graph.changed=value->{
    points=value;
+   updateFanPointControls(graph,hint,addPoint);
    if(!savedNames(true).contains(fanChoice)){fanChoice="Custom curve";profilePicker.setSelection(0);}
    saveDraft();
   };
   if(stock){action("Apply profile",this::applyFan,true);action("Use Smart",()->applyStock(4),false);return;}
-  c.addView(text("Temperature source",14,TEXT));
-  Spinner sensorPicker=new Spinner(this);sensorPicker.setContentDescription("Fan temperature source");sensorPicker.setAdapter(adapter(FanOptions.SENSOR_LABELS));sensorPicker.setSelection(java.util.Arrays.asList(FanOptions.SENSORS).indexOf(fanSensor));c.addView(sensorPicker,new LinearLayout.LayoutParams(-1,dp(48)));
-  sensorPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){String value=FanOptions.SENSORS[pos];if(value.equals(fanSensor))return;fanSensor=value;fanTemperature="Fan temperature: Reading...";saveDraft();refreshFanTemperature();}});
-  c.addView(text("Changing the sensor keeps your curve. Adjust its temperatures for that source. Additional sensors require Odin 3.",12,MUTED));
-  c.addView(text("Fan speed ramp",14,TEXT));
-  Spinner rampPicker=new Spinner(this);rampPicker.setContentDescription("Fan speed ramp");rampPicker.setAdapter(adapter(FanOptions.RAMP_LABELS));rampPicker.setSelection(java.util.Arrays.asList(FanOptions.RAMPS).indexOf(fanRamp));c.addView(rampPicker,new LinearLayout.LayoutParams(-1,dp(48)));
-  rampPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){String value=FanOptions.RAMPS[pos];if(value.equals(fanRamp))return;fanRamp=value;saveDraft();}});
-  slider(c,"Ramp rate (% per second)",1,20,fanRampRate,n->{fanRampRate=n;saveDraft();});
-  c.addView(text("Custom cooling pauses for screen off and uses OEM Smart. It resumes with fresh sensor readings after wake. Motor startup and thermal fallback take priority over the ramp.",12,MUTED));
   Switch manualMode=new Switch(this);
   manualMode.setText("Manual speed");
   manualMode.setTextColor(TEXT);
@@ -291,10 +310,22 @@ public final class MainActivity extends Activity {
   manualMode.setChecked(kind.equals("manual"));
   manualMode.setEnabled(!rangeLocked);
   c.addView(manualMode,new LinearLayout.LayoutParams(-1,-2));
-  LinearLayout manualControls=column();slider(manualControls,"Fan speed %",extended||rangeLocked?10:50,extended||rangeLocked?100:70,manual,n->{manual=n;graph.reference(flatFanOutput(n));});c.addView(manualControls);enableChildren(manualControls,kind.equals("manual")&&!rangeLocked);manualControls.setAlpha(kind.equals("manual")&&!rangeLocked?1:.35f);
-  manualMode.setOnCheckedChangeListener((v,enabled)->{kind=enabled?"manual":"curve";if(selectedStock>=0||!savedNames(true).contains(fanChoice)){fanChoice="Custom curve";profilePicker.setSelection(0);}selectedStock=-1;if(enabled)graph.reference(flatFanOutput(manual));else graph.setCurve(points);hint.setText("Custom curve · changes are drafts until applied.");enableChildren(manualControls,enabled);manualControls.setAlpha(enabled?1:.35f);saveDraft();});
+  LinearLayout manualControls=column();slider(manualControls,"Fan speed %",extended||rangeLocked?10:50,extended||rangeLocked?100:70,manual,n->{manual=n;graph.manual(n);});c.addView(manualControls);enableChildren(manualControls,kind.equals("manual")&&!rangeLocked);manualControls.setAlpha(kind.equals("manual")&&!rangeLocked?1:.35f);
+  manualMode.setOnCheckedChangeListener((v,enabled)->{kind=enabled?"manual":"curve";if(selectedStock>=0||!savedNames(true).contains(fanChoice)){fanChoice="Custom curve";profilePicker.setSelection(0);}selectedStock=-1;if(enabled)graph.manual(manual);else graph.setCurve(points);updateFanPointControls(graph,hint,addPoint);enableChildren(manualControls,enabled);manualControls.setAlpha(enabled?1:.35f);saveDraft();});
+  LinearLayout optionsRow=new LinearLayout(this);LinearLayout sensorColumn=column(),rampColumn=column();LinearLayout.LayoutParams sensorWidth=new LinearLayout.LayoutParams(0,-2,1),rampWidth=new LinearLayout.LayoutParams(0,-2,1);rampWidth.setMarginStart(dp(12));optionsRow.addView(sensorColumn,sensorWidth);optionsRow.addView(rampColumn,rampWidth);c.addView(optionsRow);sensorColumn.addView(text("Temperature source",14,TEXT));
+  Spinner sensorPicker=fanOptionPicker();sensorPicker.setContentDescription("Fan temperature source");sensorPicker.setAdapter(adapter(FanOptions.SENSOR_LABELS));sensorPicker.setSelection(java.util.Arrays.asList(FanOptions.SENSORS).indexOf(fanSensor));sensorColumn.addView(sensorPicker,new LinearLayout.LayoutParams(-1,dp(48)));styleFanOption(sensorPicker);
+  sensorPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){String value=FanOptions.SENSORS[pos];if(value.equals(fanSensor))return;fanSensor=value;fanTemperature="Fan temperature: Reading...";saveDraft();refreshFanTemperature();}});
+
+  rampColumn.addView(text("Fan speed ramp",14,TEXT));
+  Spinner rampPicker=fanOptionPicker();rampPicker.setContentDescription("Fan speed ramp");rampPicker.setAdapter(adapter(FanOptions.RAMP_LABELS));rampPicker.setSelection(java.util.Arrays.asList(FanOptions.RAMPS).indexOf(fanRamp));rampColumn.addView(rampPicker,new LinearLayout.LayoutParams(-1,dp(48)));styleFanOption(rampPicker);
+  rampPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){String value=FanOptions.RAMPS[pos];if(value.equals(fanRamp))return;fanRamp=value;saveDraft();}});
+  slider(c,"Ramp rate (% per second)",1,20,fanRampRate,n->{fanRampRate=n;saveDraft();});
+  c.addView(text("Custom cooling pauses for screen off and uses OEM Smart. It resumes with fresh sensor readings after wake. Motor startup and thermal fallback take priority over the ramp.",12,MUTED));
   profileCard(true);action("Apply profile",this::applyFan,true);action("Use Smart",()->applyStock(4),false);
  }
+ void updateFanPointControls(FanGraph graph,TextView hint,Button addPoint){if(addPoint==null)return;addPoint.setEnabled(graph.canAddPoint());hint.setText(kind.equals("manual")?"Turn off Manual speed to edit curve points.":graph.pointCount()+" / 8 points · Drag to adjust or hold to add.");}
+ Spinner fanOptionPicker(){return new Spinner(this){final Paint arrow=new Paint(3);@Override protected void dispatchDraw(Canvas c){super.dispatchDraw(c);arrow.setColor(TEXT);float x=getWidth()-dp(20),y=getHeight()/2f;Path p=new Path();p.moveTo(x-dp(5),y-dp(3));p.lineTo(x+dp(5),y-dp(3));p.lineTo(x,y+dp(3));p.close();c.drawPath(p,arrow);}};}
+ void styleFanOption(Spinner picker){picker.setBackground(box(SURFACE,10));picker.setPaddingRelative(dp(12),0,dp(36),0);}
  private int[][] flatFanOutput(int speed){return new int[][]{{30,speed},{80,speed}};}
  private void showStockReference(FanGraph graph,TextView hint,int mode){
   if(mode!=4){graph.reference(flatFanOutput(mode==1?10:mode==5?50:0));return;}
@@ -707,10 +738,9 @@ public final class MainActivity extends Activity {
  JSONObject ledJSON()throws JSONException{return withSegments(new JSONObject().put("left",left).put("right",right).put("sideLeft",sideLeft).put("sideRight",sideRight).put("sideLights",sideLights).put("lightMask",lightMask).put("lightingZones",1).put("lightBrightness",new JSONArray().put(lightBrightness[0]).put(lightBrightness[1]).put(lightBrightness[2]).put(lightBrightness[3])));}
  void loadFan(JSONObject j){fanSensor=FanOptions.sensor(j);fanRamp=FanOptions.ramp(j);fanRampRate=FanOptions.rate(j);String candidate=j.optString("points",CurvePoints.defaults());CurvePoints.parse(candidate,true);int requested=FanCurve.manual(j.optInt("manual",55),true);String requestedKind=j.optString("kind","curve").equals("manual")?"manual":"curve";points=candidate;kind=requestedKind;manual=requested;zone=prefs.getString("oemZone",zone);selectedStock=-1;}
  void loadLED(JSONObject j){if(RingSegments.present(j)&&!Build.MODEL.equals("Odin3"))throw new IllegalArgumentException("This profile uses Odin 3 ring segments.");left=j.optString("left","FF8000");right=j.optString("right",left);sideLeft=j.optString("sideLeft",left);sideRight=j.optString("sideRight",right);lightMask=ProfileActions.lightMask(j);sideLights=j.optString("sideLights","keep");if(!sideLights.equals("on")&&!sideLights.equals("off"))sideLights="keep";JSONArray levels=j.optJSONArray("lightBrightness");for(int n=0;n<4;n++)lightBrightness[n]=Math.max(0,Math.min(100,levels==null?j.optInt("brightness",50):levels.optInt(n,50)));loadSegments(j);}
- void profileCard(boolean fan){LinearLayout c=card("Save profile","");EditText name=new EditText(this);name.setSingleLine();name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);name.setTextColor(TEXT);name.setHintTextColor(MUTED);name.setHint(fan?"Fan profile name":"LED profile name");name.setContentDescription(fan?"Fan profile name":"LED profile name");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});String current=fan?fanChoice:ledChoice;if(savedNames(fan).contains(current))name.setText(current);else if(!fan&&savedNames(false).contains(ledEditingName))name.setText(ledEditingName);c.addView(name);
-  button(c,fan?"Save & apply fan profile":"Save LED profile",()->{try{String key=name.getText().toString().trim();if(fan&&key.matches("(?i)(quiet|smart|sport)"))throw new IllegalArgumentException("Stock profiles are read-only. Choose a different name for your custom profile.");if(key.isEmpty())throw new IllegalArgumentException("Enter a profile name");if(key.equals("Custom curve")||key.equals("Current LEDs")||key.endsWith(" · stock"))throw new IllegalArgumentException("Choose a different profile name");if(fan){validate();prefs.edit().putString("fan:"+key,fanJSON().toString()).apply();fanChoice=key;}else{for(int n=0;n<4;n++)if(!lightColor(n).matches("[A-Fa-f0-9]{6}"))throw new IllegalArgumentException("Use valid LED colors");lightMask=profileLightMask();prefs.edit().putString("led:"+key,ledJSON().toString()).apply();ledChoice=key;ledEditingName=key;}saveDraft();draw();DeviceState.refreshTiles(this);if(fan)applyFan();else lightingStatus="LED profile saved";}catch(Exception e){message(e.getMessage());}},true);
-  c.addView(text(fan?"Save the temperature curve, selected sensor and optional manual speed as a fan profile. Saving also applies it; editing an active profile updates it without a restart.":"Save each LED's on/off state, color and brightness separately from fan settings. Selecting a saved LED profile above applies it immediately.",12,MUTED));
-  String selected=fan?fanChoice:ledChoice;if(savedNames(fan).contains(selected))describedButton(c,"Delete profile","Remove this saved "+(fan?"fan":"LED")+" profile. The current hardware settings stay as they are.",()->dialogBuilder().setTitle("Delete "+selected+"?").setPositiveButton("Delete",(d,w)->{prefs.edit().remove((fan?"fan:":"led:")+selected).apply();if(fan)fanChoice="Custom curve";else ledChoice="Current LEDs";saveDraft();draw();}).setNegativeButton("Cancel",null).show());
+ void profileCard(boolean fan){LinearLayout c=card("","");c.removeAllViews();c.setPadding(dp(12),dp(6),dp(12),dp(6));LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);c.addView(row);EditText name=new EditText(this);name.setSingleLine();name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);name.setTextColor(TEXT);name.setHintTextColor(MUTED);name.setHint(fan?"Fan profile name":"LED profile name");name.setContentDescription(fan?"Fan profile name":"LED profile name");name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});String current=fan?fanChoice:ledChoice;if(savedNames(fan).contains(current))name.setText(current);else if(!fan&&savedNames(false).contains(ledEditingName))name.setText(ledEditingName);row.addView(name,new LinearLayout.LayoutParams(0,dp(44),1));
+  Button save=control("Save profile",()->{try{String key=name.getText().toString().trim();if(fan&&key.matches("(?i)(quiet|smart|sport)"))throw new IllegalArgumentException("Stock profiles are read-only. Choose a different name for your custom profile.");if(key.isEmpty())throw new IllegalArgumentException("Enter a profile name");if(key.equals("Custom curve")||key.equals("Current LEDs")||key.endsWith(" · stock"))throw new IllegalArgumentException("Choose a different profile name");if(fan){validate();prefs.edit().putString("fan:"+key,fanJSON().toString()).apply();fanChoice=key;}else{for(int n=0;n<4;n++)if(!lightColor(n).matches("[A-Fa-f0-9]{6}"))throw new IllegalArgumentException("Use valid LED colors");lightMask=profileLightMask();prefs.edit().putString("led:"+key,ledJSON().toString()).apply();ledChoice=key;ledEditingName=key;}saveDraft();draw();DeviceState.refreshTiles(this);if(fan)applyFan();else lightingStatus="LED profile saved";}catch(Exception e){message(e.getMessage());}},true);row.addView(save,new LinearLayout.LayoutParams(dp(108),dp(44)));
+  String selected=fan?fanChoice:ledChoice;boolean removable=savedNames(fan).contains(selected);Button delete=control("Delete",()->dialogBuilder().setTitle("Delete "+selected+"?").setPositiveButton("Delete",(d,w)->{prefs.edit().remove((fan?"fan:":"led:")+selected).apply();if(fan)fanChoice="Custom curve";else ledChoice="Current LEDs";saveDraft();draw();DeviceState.refreshTiles(this);}).setNegativeButton("Cancel",null).show(),false);delete.setEnabled(removable);LinearLayout.LayoutParams del=new LinearLayout.LayoutParams(dp(78),dp(44));del.setMarginStart(dp(6));row.addView(delete,del);
  }
  void migrateProfiles(){if(prefs.getBoolean("separateProfilesV1",false))return;android.content.SharedPreferences.Editor edit=prefs.edit();for(String key:prefs.getAll().keySet())if(key.startsWith("saved:")){try{JSONObject j=new JSONObject(prefs.getString(key,"{}"));JSONObject f=new JSONObject();for(String field:new String[]{"kind","manual","zone"})if(j.has(field))f.put(field,j.get(field));f.put("points",legacyPoints(j));edit.putString("fan:"+key.substring(6),f.toString());JSONObject led=new JSONObject();for(String field:new String[]{"left","right","sideLeft","sideRight","sideLights","brightness","lightBrightness","lightingZones"})if(j.has(field))led.put(field,j.get(field));edit.putString("led:"+key.substring(6),led.toString());}catch(Exception ignored){}}edit.putBoolean("separateProfilesV1",true).apply();}
  void markLEDsEdited(){if(savedNames(false).contains(ledChoice))ledEditingName=ledChoice;ledChoice="Current LEDs";}

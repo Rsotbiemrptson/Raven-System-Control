@@ -166,58 +166,30 @@ final class PerformancePanel {
             low.live = live;
         }
         underclockCard();
-        LinearLayout save = host.card("Save profile", "");
+        LinearLayout save = host.card("", "");
+        save.removeAllViews();save.setPadding(host.dp(12),host.dp(6),host.dp(12),host.dp(6));
+        LinearLayout row=new LinearLayout(host);row.setGravity(android.view.Gravity.CENTER_VERTICAL);save.addView(row);
         EditText name = new EditText(host);
-        name.setSingleLine();
-        name.setTextColor(text);
-        name.setHintTextColor(muted);
-        name.setHint("Performance profile name");
-        name.setContentDescription("Performance profile name");
+        name.setSingleLine();name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        name.setTextColor(text);name.setHintTextColor(muted);name.setHint("Profile name");name.setContentDescription("Performance profile name");
         name.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(40)});
-        name.setText(!suggestedName.isEmpty()            ? suggestedName
-                : PerformanceProfile.reserved(selection) ? ""
-                                                         : selection);
-        save.addView(name);
-        host.button(save, "Save & apply custom profile", () -> {
+        name.setText(!suggestedName.isEmpty()?suggestedName:PerformanceProfile.reserved(selection)?"":selection);
+        row.addView(name,new LinearLayout.LayoutParams(0,host.dp(44),1));
+        Button saveButton=host.control("Save profile", () -> {
             String key = name.getText().toString().trim();
-            if (key.isEmpty()) {
-                name.setError("Enter a profile name");
-                return;
-            }
-            if (PerformanceProfile.reserved(key)) {
-                name.setError("Stock profiles are protected. Choose a custom name.");
-                return;
-            }
-            if (prefs.contains("performance:" + key) && !key.equals(selection)) {
-                host.dialogBuilder()
-                    .setTitle("Replace " + key + "?")
-                    .setMessage("Replace this custom performance profile with the current draft?")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Replace", (d, w) -> applyProfile(key, draft.copy(), true))
-                    .show();
-            } else
-                applyProfile(key, draft.copy(), true);
-        }, true);
-        save.addView(host.text("Saves CPU and GPU minimums, maximums and the base system performance mode. "
-                               + "Saving also applies the profile. A safety guard monitors CPU/GPU temperatures and recovers conservatively at 78°C, sensor failure or loss of monitoring. Recovery keeps protected underclock limits until temperatures are valid and below 60°C.",
-            12, muted));
-        if (!PerformanceProfile.reserved(selection))
-            host.button(save, "Delete profile",
-                ()
-                    -> host.dialogBuilder()
-                        .setTitle("Delete " + selection + "?")
-                        .setMessage(
-                            "The currently applied limits will stay active until you apply another profile.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Delete",
-                            (d, w) -> {
-                                prefs.edit().remove("performance:" + selection).apply();
-                                selection = PerformanceProfile.STOCK_NAMES[draft.mode];
-                                saveDraft();
-                                host.draw();
-                            })
-                        .show(),
-                false);
+            if(key.isEmpty()){name.setError("Enter a profile name");return;}
+            if(PerformanceProfile.reserved(key)){name.setError("Stock profiles are protected. Choose a custom name.");return;}
+            if(prefs.contains("performance:"+key)&&!key.equals(selection)){
+                host.dialogBuilder().setTitle("Replace "+key+"?").setMessage("Replace this custom performance profile with the current draft?")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w)->applyProfile(key,draft.copy(),true)).show();
+            }else applyProfile(key,draft.copy(),true);
+        },true);
+        row.addView(saveButton,new LinearLayout.LayoutParams(host.dp(108),host.dp(44)));
+        Button delete=host.control("Delete",()->host.dialogBuilder().setTitle("Delete "+selection+"?")
+            .setMessage("The currently applied limits will stay active until you apply another profile.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{prefs.edit().remove("performance:"+selection).apply();selection=PerformanceProfile.STOCK_NAMES[draft.mode];saveDraft();host.draw();}).show(),false);
+        delete.setEnabled(!PerformanceProfile.reserved(selection));
+        LinearLayout.LayoutParams del=new LinearLayout.LayoutParams(host.dp(78),host.dp(44));del.setMarginStart(host.dp(6));row.addView(delete,del);
         apply = host.control("Apply " + selection, () -> applyProfile(selection, draft.copy(), false), true);
         apply.setEnabled(!applying && !changed());
         host.performanceAction(apply);

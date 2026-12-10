@@ -6,13 +6,13 @@
 
 Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and Odin 3 while preserving the stock OS.
 
-**Current release: 0.2.72** · Package: `dev.odin.controls` · Version code: `97` · License: **GPL-3.0-only**
+**Current release: 0.2.75-preview** · Package: `dev.odin.controls` · Version code: `100` · License: **GPL-3.0-only**
 
-[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.72/Raven-System-Control-0.2.72.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.72)
+[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.75-preview/Raven-System-Control-0.2.75-preview.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.75-preview)
 
-**Stable update:** 0.2.72 promotes the tested compact Odin 3 LED controls, independent alignment, Rotate and multicolor Chase, fan sensor/ramp options and screen-off Smart handoff. Routine notifications stay hidden by default; recovery failures remain separate alerts. The stable APK has identical code, resources and hardware helpers to 0.2.71-preview; only version and signing metadata changed. Game Assistant integration requires compatible modified system components.
+**Preview update:** 0.2.75-preview extends the sidebar background behind the status and gesture bars while keeping controls clear. Fan curves have a visible Add point button and live count, supporting three to eight draggable points. It also includes clearer side-by-side sensor/ramp selectors, Manual speed below the graph and compact Fan/Performance save rows. The last stable release is 0.2.72.
 
-**Hardware tested:** Odin 3 on modified AYN firmware 1.0.0.187 (Raven build label 192). Current fan lifecycle, Game Assistant handoff/Follow global, controlled safety fallback and watchdog checks passed before promotion. The exact stable APK passed upgrade preservation, stock fan switching and mixed-disabled saved LED profile standby without flashes. Earlier preview checks cover independent effects, all-off wake and stock LED takeover. Original settings, profiles, Rainbow lighting, recovery backup and tile layout were restored. Odin 2 testing remains paused; no new current-build Odin 2 or unmodified-187 qualification is claimed.
+**Hardware tested:** The exact 0.2.75-preview APK passed targeted Odin 3 checks on modified AYN firmware 1.0.0.187 (Raven build label 195): upgrade preservation, full-height sidebar, adding/dragging points, eight-point draft persistence after restart, long-press insertion, protected stock/manual views and keyboard spacing. Original profiles, settings, draft, recovery backup and tile layout were preserved or restored; active Smart cooling and Normal performance stayed unchanged. Named fan-profile Save & apply, light appearance, portrait and alternate navigation modes were not exercised in this check. Odin 2 testing remains paused.
 
 0.2.54-preview prevents the brief stock teal flash when a saved Odin 3 segment profile returns after standby. Mixed-disabled profiles were checked from both the app and Raven LED tile, together with all-segments-off wake behavior. Original lighting, saved profiles and recovery data were restored and verified.
 
