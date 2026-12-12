@@ -197,6 +197,7 @@ final class PerformancePanel {
     private void underclockCard() {
         LinearLayout card = host.card("Underclock presets", "");
         Spinner target = new Spinner(host);
+        target.setPopupBackgroundDrawable(host.popupFrame());
         target.setAdapter(host.adapter(
             new String[] {"CPU + GPU", "CPU only", "GPU only", "CPU cores 0–5", "CPU cores 6–7"}));
         target.setContentDescription("Underclock components");

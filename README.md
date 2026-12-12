@@ -1,18 +1,18 @@
 # Raven System Control
 
-<img src="docs/images/icon.png?v=0.2.62" alt="Raven System Control" width="112">
+<img src="docs/images/icon.png?v=0.2.80" alt="Raven System Control" width="112">
 
 **Your system. Your way.**
 
 Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and Odin 3 while preserving the stock OS.
 
-**Current release: 0.2.75-preview** · Package: `dev.odin.controls` · Version code: `100` · License: **GPL-3.0-only**
+**Current release: 0.2.80** · Package: `dev.odin.controls` · Version code: `105` · License: **GPL-3.0-only**
 
-[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.75-preview/Raven-System-Control-0.2.75-preview.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.75-preview)
+[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.80/Raven-System-Control-0.2.80.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.80)
 
-**Preview update:** 0.2.75-preview extends the sidebar background behind the status and gesture bars while keeping controls clear. Fan curves have a visible Add point button and live count, supporting three to eight draggable points. It also includes clearer side-by-side sensor/ramp selectors, Manual speed below the graph and compact Fan/Performance save rows. The last stable release is 0.2.72.
+**Stable update:** 0.2.80 brings the shared Raven appearance, full-height persistent sidebar, matching card surfaces, Dark mode with Follow system, synchronized wheel/RGB/numeric/hex color controls, six bare preset dots and text-only picker actions. The approved family icon uses the fixed Raven template with an orange bottom feather and System Gear symbol. Portrait controls now fit, and stock fan refreshes keep the selected custom curve in the editor while Active reports the running mode. See the [release notes](docs/release-0.2.80.md).
 
-**Hardware tested:** The exact 0.2.75-preview APK passed targeted Odin 3 checks on modified AYN firmware 1.0.0.187 (Raven build label 195): upgrade preservation, full-height sidebar, adding/dragging points, eight-point draft persistence after restart, long-press insertion, protected stock/manual views and keyboard spacing. Original profiles, settings, draft, recovery backup and tile layout were preserved or restored; active Smart cooling and Normal performance stayed unchanged. Named fan-profile Save & apply, light appearance, portrait and alternate navigation modes were not exercised in this check. Odin 2 testing remains paused.
+**Hardware tested:** The exact stable 0.2.80 APK passed guarded fan/CPU application and restoration, saved mixed-disabled LED standby/wake and all-segments-off wake checks on Odin 3 using modified AYN firmware 1.0.0.187 (Raven build label 197). No wake flash was observed. Its 94 compiled classes, resources and hardware helpers match the fully checked 0.2.79-preview; only version/signing metadata differ. That preview also covered three stock CPU modes, eight-point fan Save/apply, protected stock names, live editor synchronization, app/tile LED restoration and stock takeover. Original profiles, settings, green lighting, recovery data and tile layout were verified restored. Odin 2 testing remains paused; no new unmodified-187 qualification is claimed.
 
 0.2.54-preview prevents the brief stock teal flash when a saved Odin 3 segment profile returns after standby. Mixed-disabled profiles were checked from both the app and Raven LED tile, together with all-segments-off wake behavior. Original lighting, saved profiles and recovery data were restored and verified.
 
@@ -45,17 +45,17 @@ Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and 
 - Fan profile selector with protected OEM Quiet, Smart and Sport references, displayed without stock suffixes; save custom profiles separately without overwriting the stock names.
 - Editable temperature-curve graph and optional manual speed. Standard custom operation requests off or 50–70% PWM; optional extended range allows 10–100% while running with safeguards retained. Odin 2 follows OEM sensor discovery. Odin 3 defaults to CPU average, with CPU hottest, GPU hottest and battery sources where available. Optional directional ramping uses 1–20 percentage points per second. Screen-off custom fan sessions park in OEM Smart and resume after wake checks, yielding to an external OEM mode change.
 - On Odin 2 firmware 400, four independently controlled zones: left side, left stick, right stick and right side. Each zone has its own color and brightness.
-- Color-wheel selectors, complete six-digit hex entry, presets, an icon-orange default and Save-to-selected-light behavior. Color popup actions are **Cancel**, **Default** and **Save**.
+- Color-wheel selectors with synchronized RGB sliders, numeric RGB fields, complete six-digit hex entry, five other Raven defaults plus shared cyan presets, an icon-orange default and Save-to-selected-light behavior. Color popup actions are **Cancel**, **Default** and **Save**.
 - Separate saved fan and LED profiles. Selecting an LED profile applies it immediately.
 - Raven Fan and Raven LED Quick Settings tiles. Tap for profiles; long-press opens the corresponding app tab. Selections leave the chooser open. Only its profile list scrolls; controls stay fixed. Back or an outside tap dismisses it.
 - Separate analog/side-light switches in the Odin 2 LED tile chooser. Switch controls and selection indicators follow the app accent; popup titles, profile names and light-switch labels use neutral text. Redundant on/off buttons are removed from the Fan chooser and Odin 2 LED chooser.
 - Responsive analog/side switching: one switch no longer locks the other. Shared-color profiles skip the extra observer wait; independent colors retain it to preserve per-LED brightness and color. Group on/off settings persist through standby.
-- Orange Raven icon with flat #1F2228 charcoal and rounded corners matching Raven Backup, shared with GitHub, adjustable accent, light/dark appearance and compact About popup.
+- Orange Raven icon with flat #1F2228 charcoal and rounded corners matching Raven Backup, shared with GitHub, adjustable accent, Dark mode with Follow system, and compact About/License popups.
 - First-launch guided setup with a fan-control warning, an optional permission prompt for recovery alerts, and an option to skip fan control. Original recovery backups are retained outside app storage. Settings → Advanced contains setup and recovery actions.
 
 ## Device support
 
-**Odin 3 base: AYN firmware 187.** Raven labels 188/189/190/191/192 describe modified 187-based test builds, not additional AYN releases. Core controls use the OEM privileged service; modified Game Assistant/SystemUI are needed only for their integrations. Recent complete testing on modified 187 does not certify every feature on current unmodified 187. See the [per-version compatibility and firmware requirements](docs/FIRMWARE-COMPATIBILITY.md).
+**Odin 3 base: AYN firmware 187.** Raven labels such as 188/189/190/191/192/195/197 describe modified 187-based test builds, not additional AYN releases. Core controls use the OEM privileged service; modified Game Assistant/SystemUI are needed only for their integrations. Recent complete testing on modified 187 does not certify every feature on current unmodified 187. See the [per-version compatibility and firmware requirements](docs/FIRMWARE-COMPATIBILITY.md).
 
 | Device | Accepted software | Status |
 | --- | --- | --- |

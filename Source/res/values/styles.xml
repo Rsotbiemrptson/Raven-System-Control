@@ -10,7 +10,7 @@
   <item name="android:windowActionModeOverlay">true</item>
  </style>
  <style name="ControlDialog" parent="android:style/Theme.Material.Dialog.Alert">
-  <item name="android:colorAccent">#FF8000</item><item name="android:colorBackground">#272B32</item>
+  <item name="android:colorAccent">#FF8000</item><item name="android:colorBackground">#1F2228</item>
   <item name="android:windowBackground">@drawable/dialog_surface</item><item name="android:textColorPrimary">#F1F2F6</item>
   <item name="android:textColorSecondary">#A9B0BC</item><item name="android:colorControlNormal">#A9B0BC</item>
   <item name="android:windowMinWidthMajor">55%</item><item name="android:windowMinWidthMinor">90%</item>
@@ -28,8 +28,8 @@
  </style>
  <style name="ControlDialogLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
   <item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item>
-  <item name="android:colorAccent">#FF8000</item><item name="android:colorBackground">#FFFFFF</item>
-  <item name="android:windowBackground">#FFFFFF</item><item name="android:textColorPrimary">#20232B</item>
+  <item name="android:colorAccent">#FF8000</item><item name="android:colorBackground">#E9EAF0</item>
+  <item name="android:windowBackground">#E9EAF0</item><item name="android:textColorPrimary">#20232B</item>
   <item name="android:textColorSecondary">#586171</item><item name="android:colorControlNormal">#586171</item>
   <item name="android:windowMinWidthMajor">55%</item><item name="android:windowMinWidthMinor">90%</item>
  </style>

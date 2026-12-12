@@ -65,7 +65,7 @@ public final class CpuTile extends TileService {
  private void open(){if(ShadeProfileBridge.open(this,"cpu"))return;fallback();}
  private void fallback(){
   if(popup!=null&&popup.isShowing())return;
-  boolean light=getSharedPreferences("profile",0).getString("appearanceMode","dark").equals("light");
+  boolean light=AppearanceMode.isLight(this);
   ContextThemeWrapper theme=new ContextThemeWrapper(this,getResources().getIdentifier(light?"AppThemeLight":"AppTheme","style",getPackageName()));
   ArrayList<String> names=ProfileBridgeProvider.names(this,"cpu");
   popup=new AlertDialog.Builder(theme).setTitle("Raven CPU").setSingleChoiceItems(names.toArray(new String[0]),names.indexOf(current()),(dialog,index)->{
@@ -73,7 +73,7 @@ public final class CpuTile extends TileService {
    worker.execute(()->{String error=null;try{if(!getSharedPreferences("profile",0).getBoolean("setupCompleteV2",false))throw new IllegalStateException("Complete Guided Setup in Raven System Control first.");ProfileBridgeProvider.applyCpu(this,names.get(index));}catch(Exception e){error=e.getMessage()==null?"Could not apply CPU profile":e.getMessage();}final String result=error;ui.post(()->{busy=false;if(destroyed)return;if(result!=null)Toast.makeText(this,result,Toast.LENGTH_LONG).show();if(popup!=null&&popup.isShowing())popup.getListView().setEnabled(true);modeChanged();});});
   }).create();
   popup.setCanceledOnTouchOutside(true);
-  popup.setOnShowListener(d->{popup.getWindow().setBackgroundDrawable(new ColorDrawable(light?0xffFFFFFF:0xff303034));popup.getWindow().setLayout(Math.min(Math.round(400*getResources().getDisplayMetrics().density),getResources().getDisplayMetrics().widthPixels-Math.round(32*getResources().getDisplayMetrics().density)),-2);});
+  popup.setOnShowListener(d->{popup.getWindow().setBackgroundDrawable(RavenVisual.popup(this,light,getSharedPreferences("profile",0).getInt("accentColor",0xffff8000)));popup.getWindow().setLayout(Math.min(Math.round(400*getResources().getDisplayMetrics().density),getResources().getDisplayMetrics().widthPixels-Math.round(32*getResources().getDisplayMetrics().density)),-2);});
   showDialog(popup);
  }
  @Override public void onDestroy(){destroyed=true;onStopListening();if(popup!=null)popup.dismiss();ui.removeCallbacksAndMessages(null);worker.shutdown();super.onDestroy();}

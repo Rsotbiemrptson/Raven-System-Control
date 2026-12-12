@@ -4,12 +4,12 @@ The LED page has two independently controlled rings. Each ring has four physical
 
 ## Editing and power
 
-- **Segments on:** tap a section of the preview to open its color wheel, hex entry, brightness and on/off switch.
+- **Segments on:** tap a section of the preview to open its color wheel, RGB sliders/numeric fields, hex entry, brightness and on/off switch.
 - **Segments off:** tap the ring to choose one color and brightness for all four of its sections. Changing editing mode alone preserves the existing pattern.
 - **Enable:** turn the complete ring on or off while retaining its section settings.
 - **Cancel / Default / Save:** Cancel restores the previous lighting while Raven still owns it; Default chooses icon orange; Save applies and retains the selected edit. Complete six-digit hex values and picker gestures preview live.
 
-The profile dropdown applies a selected profile. The compact name, Save profile and Delete row manages saved LED profiles. Profiles/export retain all eight section colors, brightness values and enabled flags. Disabled sections keep their saved color/brightness and have their RGB channels disabled. Empty rings also clear the OEM ring-enable flags.
+The profile dropdown applies a selected profile. In portrait, Enable and Segments stack below each ring so their labels remain visible. The compact name, Save profile and Delete row manages saved LED profiles. Profiles/export retain all eight section colors, brightness values and enabled flags. Disabled sections keep their saved color/brightness and have their RGB channels disabled. Empty rings also clear the OEM ring-enable flags.
 
 ## Independent effects
 
