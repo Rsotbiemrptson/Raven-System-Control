@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
  void draw(){
   rememberPagePosition();
   android.util.DisplayMetrics display=getResources().getDisplayMetrics();
-  String key=getResources().getConfiguration().orientation+":"+display.widthPixels+":"+display.heightPixels+":"+BG+":"+accent;
+  String key=getResources().getConfiguration().orientation+":"+display.widthPixels+":"+display.heightPixels+":"+getResources().getConfiguration().fontScale+":"+BG+":"+accent;
   if(root==null||!key.equals(shellKey)){tabButtons.clear();buildShell();shellKey=key;}
   session=null;lightingStatusView=null;fanTemperatureView=null;
   body.removeAllViews();actions.removeAllViews();actions.setVisibility(View.GONE);
@@ -118,11 +118,14 @@ public final class MainActivity extends Activity {
  }
  void buildShell(){
   boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-  int sidebarWidth=landscape?148:112;
+  float fontScale=getResources().getConfiguration().fontScale;
+  int titleWidth=Math.max(96,(int)Math.ceil((83.31f*fontScale+8f)/8f)*8);
+  int sidebarWidth=72+titleWidth;
   root=new LinearLayout(this);root.setOrientation(LinearLayout.HORIZONTAL);root.setBackgroundColor(BG);setContentView(root);
   nav=column();nav.setPadding(dp(12),dp(16),dp(12),dp(12));nav.setBackgroundColor(SURFACE);
-  LinearLayout brand=column();ImageView emblem=new ImageView(this);emblem.setImageResource(getResources().getIdentifier("raven_system_control_foreground","drawable",getPackageName()));emblem.setContentDescription("Raven System Control");brand.addView(emblem,new LinearLayout.LayoutParams(dp(40),dp(40)));
-  TextView name=text("Raven\nSystem\nControl",landscape?18:16,TEXT);name.setTypeface(null,Typeface.BOLD);name.setMaxLines(3);brand.addView(name,new LinearLayout.LayoutParams(-1,-2));nav.addView(brand);nav.addView(new View(this),new LinearLayout.LayoutParams(1,dp(24)));
+  LinearLayout brand=new LinearLayout(this);brand.setOrientation(LinearLayout.HORIZONTAL);brand.setGravity(Gravity.CENTER_VERTICAL);brand.setMinimumHeight(dp(72*Math.max(1f,fontScale)));
+  ImageView emblem=new ImageView(this);emblem.setImageResource(getResources().getIdentifier("raven_system_control_foreground","drawable",getPackageName()));emblem.setContentDescription("Raven System Control");brand.addView(emblem,new LinearLayout.LayoutParams(dp(40),dp(40)));
+  TextView name=text("Raven\nSystem\nControl",18,TEXT);name.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));name.setMaxLines(3);name.setIncludeFontPadding(false);name.setPadding(0,0,0,0);name.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);name.setLineHeight(Math.round(24*getResources().getDisplayMetrics().scaledDensity));LinearLayout.LayoutParams titleSize=new LinearLayout.LayoutParams(dp(titleWidth),-2);titleSize.setMargins(dp(8),0,0,0);brand.addView(name,titleSize);nav.addView(brand,new LinearLayout.LayoutParams(-1,-2));nav.addView(new View(this),new LinearLayout.LayoutParams(1,dp(24)));
   root.addView(nav,new LinearLayout.LayoutParams(dp(sidebarWidth),-1));
   LinearLayout page=column();page.setPadding(dp(22),dp(16),dp(22),dp(12));root.addView(page,new LinearLayout.LayoutParams(0,-1,1));
   header=new LinearLayout(this);page.addView(header);

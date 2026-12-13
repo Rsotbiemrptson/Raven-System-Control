@@ -1,0 +1,3 @@
+The sidebar now uses the shared 168 dp width in portrait and landscape, with the transparent Raven icon to the left of the three-line title. The title uses 18 sp bold Roboto, a shared 72 dp minimum brand row, and the family accessibility font-scale rule. Full-height backgrounds and safe system-bar insets are retained.
+
+The exact signed 0.2.82 APK was installed in place on Odin 3 and its installed hash verified. The owner approved its appearance before publication. Compilation, existing host policy checks, signing and alignment passed; packaged resources and hardware helpers are byte-identical to 0.2.81. No new fan, LED, CPU/GPU or recovery regression is claimed for this visual-only release. No screenshots added.
