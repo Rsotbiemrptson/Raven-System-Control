@@ -97,7 +97,8 @@ final class Root {
   if(ZoneSession.handles(c,args))return ZoneSession.run(c,args);
   return runDirect(c,args);
  }
- static synchronized String runDirect(Context c,String args)throws Exception {
+ static synchronized String runDirect(Context c,String args)throws Exception {return runDirect(c,args,false);}
+ static synchronized String runDirect(Context c,String args,boolean retainFailedSession)throws Exception {
   String retained=SegmentSession.packed(c);
   if(!retained.isEmpty()&&args.startsWith("light-ring-enable ")){
    String[] fields=args.split(" ");String mask=DeviceState.get(c,"joystick_light_enabled");
@@ -135,10 +136,10 @@ final class Root {
     }else if(!args.equals("light-segments-probe")&&!args.equals("light-segments-sleep"))SegmentSession.forget(c);
    }
   }catch(Exception e){
-   if(args.startsWith("light-segments ")){try{restoreStockColors(c,h);SegmentSession.forget(c);}catch(Exception recovery){e.addSuppressed(recovery);}}
+   if(!retainFailedSession&&args.startsWith("light-segments ")){try{restoreStockColors(c,h);SegmentSession.forget(c);}catch(Exception recovery){e.addSuppressed(recovery);}}
    throw e;
   }finally{if(led)SegmentSession.writing=false;}
-  if(!result.startsWith("OK")&&args.startsWith("light-segments ")){restoreStockColors(c,h);SegmentSession.forget(c);}
+  if(!retainFailedSession&&!result.startsWith("OK")&&args.startsWith("light-segments ")){restoreStockColors(c,h);SegmentSession.forget(c);}
   if(!result.startsWith("OK"))throw new IOException(result.isEmpty()?"No helper response; privileged access may be restricted":result);
   return result;
  }
@@ -156,10 +157,11 @@ final class Root {
   catch(Exception e){android.util.Log.e("RavenSegments","Cannot restore stock color; original retained",e);ControlNotifications.recovery(c,ControlNotifications.LED_ALERT,"Raven · LED recovery","Stock lighting could not be restored. The original settings are retained; check LEDs.");}
   finally{SegmentSession.writing=false;}
  }
- static synchronized void resumeSegments(Context c)throws Exception {
+ static synchronized void resumeSegments(Context c)throws Exception {resumeSegments(c,false);}
+ static synchronized void resumeSegments(Context c,boolean retainFailedSession)throws Exception {
   if(!c.getSystemService(PowerManager.class).isInteractive())return;
   String packed=SegmentSession.packed(c),mask=DeviceState.get(c,"joystick_light_enabled");
-  if(!packed.isEmpty()&&mask.matches("[01],[01]")&&!mask.equals("0,0"))run(c,"light-segments "+packed+" "+mask);
+  if(!packed.isEmpty()&&mask.matches("[01],[01]")&&!mask.equals("0,0"))runDirect(c,"light-segments "+packed+" "+mask,retainFailedSession);
  }
  static synchronized void sleepSegments(Context c)throws Exception {
   if(!c.getSystemService(PowerManager.class).isInteractive()&&SegmentSession.owned(c))run(c,"light-segments-sleep");

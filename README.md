@@ -1,16 +1,16 @@
 # Raven System Control
 
-<img src="docs/images/icon.png?v=0.2.82" alt="Raven System Control" width="112">
+<img src="docs/images/icon.png?v=0.2.83-preview" alt="Raven System Control" width="112">
 
 **Your system. Your way.**
 
 Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and Odin 3 while preserving the stock OS.
 
-**Current release: 0.2.82** · Package: `dev.odin.controls` · Version code: `107` · License: **GPL-3.0-only**
+**Current preview: 0.2.83-preview** · Latest stable: [0.2.82](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.82) · Package: `dev.odin.controls` · Version code: `108` · License: **GPL-3.0-only**
 
-[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.82/Raven-System-Control-0.2.82.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.82)
+[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.83-preview/Raven-System-Control-0.2.83-preview.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.83-preview)
 
-**Stable update:** 0.2.82 places the transparent Raven icon beside the title in a uniform 168 dp sidebar in portrait and landscape. It uses the shared 18 sp bold title, common brand-row height and accessibility text-sizing rule. The owner approved the installed appearance on Odin 3. Fan, LED, CPU/GPU and recovery behavior are unchanged; no new hardware regression is claimed. See the [release notes](docs/release-0.2.82.md).
+**Preview update:** 0.2.83-preview restores an existing owned Odin 3 LED segment session after reboot and first unlock. LED startup is independent of the CPU recovery probe, and failed cold startup retains saved session data with a separate recovery alert. Isolated reboot, mixed-disabled profiles from the app and Raven LED tile, all-off standby, and stock takeover checks passed on Odin 3. Original settings and complete saved-data comparisons were verified. See the [release notes](docs/release-0.2.83-preview.md).
 
 **Hardware tested:** The preceding stable 0.2.80 APK passed guarded fan/CPU application and restoration, saved mixed-disabled LED standby/wake and all-segments-off wake checks on Odin 3 using modified AYN firmware 1.0.0.187 (Raven build label 197). No wake flash was observed. Its 94 compiled classes, resources and hardware helpers match the fully checked 0.2.79-preview; only version/signing metadata differ. That preview also covered three stock CPU modes, eight-point fan Save/apply, protected stock names, live editor synchronization, app/tile LED restoration and stock takeover. Original profiles, settings, green lighting, recovery data and tile layout were verified restored. Odin 2 testing remains paused; no new unmodified-187 qualification is claimed.
 

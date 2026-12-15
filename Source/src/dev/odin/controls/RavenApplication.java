@@ -10,8 +10,10 @@ public final class RavenApplication extends Application {
   TileSyncJob.ensureScheduled(this);
   if(android.os.Build.MODEL.equals("Odin2"))ZoneSession.ensure(this);
   if(android.os.Build.MODEL.equals("Odin3")){
+   // LED startup must not depend on the independent CPU recovery probe.
+   SegmentSession.ensureService(this);
    new Thread(()->{
-    try{Root.run(this,"performance-bootstrap");SegmentSession.ensureService(this);}
+    try{Root.run(this,"performance-bootstrap");}
     catch(Exception error){android.util.Log.e("RavenPerformance","Performance recovery check failed",error);}
    },"PerformanceRecoveryCheck").start();
   }
