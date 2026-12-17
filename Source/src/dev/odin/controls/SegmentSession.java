@@ -11,10 +11,14 @@ final class SegmentSession {
  // Cold tile binding is not always a foreground-service exemption. Retain ownership
  // on denial; retry from a user click/activity or Android's sticky service restart.
  static void ensureService(Context c){requestService(c);}
- static boolean requestService(Context c){
-  if(SegmentService.active||!c.getSharedPreferences("profile",0).contains("segmentPacked"))return true;
-  try{c.startForegroundService(new Intent(c,SegmentService.class));return true;}
-  catch(android.app.ForegroundServiceStartNotAllowedException|SecurityException e){android.util.Log.i("RavenSegments","LED recovery deferred until foreground-service start is allowed");return false;}
+ static boolean requestService(Context c){return requestService(c,false);}
+ static boolean requestService(Context c,boolean frameApplied){
+  try{
+   if(GameProfileSession.bootLEDRecoveryPending(c))return LedBootRecoveryService.request(c);
+   if(SegmentService.active||!c.getSharedPreferences("profile",0).contains("segmentPacked"))return true;
+   c.startForegroundService(new Intent(c,SegmentService.class).putExtra("frameApplied",frameApplied));return true;
+  }catch(android.app.ForegroundServiceStartNotAllowedException|SecurityException e){android.util.Log.i("RavenSegments","LED recovery deferred until foreground-service start is allowed");return false;}
+  catch(IllegalStateException e){android.util.Log.e("RavenSegments","Saved LED recovery not ready; state retained",e);return false;}
  }
  static void forget(Context c){android.content.SharedPreferences p=c.getSharedPreferences("profile",0);android.content.SharedPreferences.Editor edit=p.edit().remove("segmentPacked").remove("segmentSignature").remove("segmentStockColors");if(p.contains("segmentPacked"))edit.putString("activeLED","System LEDs").putString("ledObserved",DeviceState.ledSignature(c));edit.commit();c.stopService(new Intent(c,SegmentService.class));}
 }

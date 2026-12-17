@@ -1,7 +1,8 @@
 from pathlib import Path
 import subprocess,json,xml.etree.ElementTree as ET
-p=Path(__file__).resolve().parents[2];work=p/'Outputs/Release staging/0.2.83-preview/boot-receiver-host';work.mkdir(parents=True,exist_ok=True)
+p=Path(__file__).resolve().parents[2];work=p/'Outputs/Release staging/0.2.85-preview/boot-receiver-host';work.mkdir(parents=True,exist_ok=True)
 fixtures={
+'dev/odin/controls/GameProfileSession.java':'package dev.odin.controls;class GameProfileSession {static boolean pending;static boolean bootLEDRecoveryPending(android.content.Context c){return pending;}}',
 'android/content/Context.java':'package android.content; public class Context { public android.os.UserManager users=new android.os.UserManager(); public <T>T getSystemService(Class<T> c){return c.cast(users);} }',
 'android/content/Intent.java':'package android.content; public class Intent {public static final String ACTION_BOOT_COMPLETED="boot",ACTION_MY_PACKAGE_REPLACED="replace";String a;public Intent(String a){this.a=a;}public String getAction(){return a;}}',
 'android/content/BroadcastReceiver.java':'package android.content;public abstract class BroadcastReceiver {public abstract void onReceive(Context c,Intent i);}',
@@ -13,12 +14,13 @@ fixtures={
 'dev/odin/controls/LedBootReceiverTest.java':'''package dev.odin.controls;
 public class LedBootReceiverTest {
  static int checks;static void expect(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
- static void reset(){SegmentSession.owns=true;SegmentSession.allowed=true;SegmentSession.fail=false;SegmentSession.starts=0;ControlNotifications.alerts=0;android.os.Build.MODEL="Odin3";}
+ static void reset(){SegmentSession.owns=true;SegmentSession.allowed=true;SegmentSession.fail=false;SegmentSession.starts=0;ControlNotifications.alerts=0;GameProfileSession.pending=false;android.os.Build.MODEL="Odin3";}
  public static void main(String[] args){
   LedBootReceiver r=new LedBootReceiver();android.content.Context c=new android.content.Context();
   for(String action:new String[]{android.content.Intent.ACTION_BOOT_COMPLETED,android.content.Intent.ACTION_MY_PACKAGE_REPLACED}){
    reset();r.onReceive(c,new android.content.Intent(action));expect(SegmentSession.starts==1&&ControlNotifications.alerts==0);
    reset();SegmentSession.owns=false;r.onReceive(c,new android.content.Intent(action));expect(SegmentSession.starts==0&&ControlNotifications.alerts==0);
+   reset();SegmentSession.owns=false;GameProfileSession.pending=true;r.onReceive(c,new android.content.Intent(action));expect(SegmentSession.starts==1&&ControlNotifications.alerts==0);
    reset();c.users.unlocked=false;r.onReceive(c,new android.content.Intent(action));expect(SegmentSession.starts==0);c.users.unlocked=true;
    reset();android.os.Build.MODEL="Odin2";r.onReceive(c,new android.content.Intent(action));expect(SegmentSession.starts==0);
    reset();SegmentSession.allowed=false;r.onReceive(c,new android.content.Intent(action));expect(SegmentSession.starts==1&&ControlNotifications.alerts==1&&SegmentSession.owns);
@@ -41,4 +43,4 @@ assert any(x.get(attr+'name')=='android.permission.RECEIVE_BOOT_COMPLETED' for x
 r=m.find("application/receiver[@a:name='.LedBootReceiver']",ns);assert r is not None and r.get(attr+'exported')=='false' and r.get(attr+'directBootAware')=='false'
 assert {x.get(attr+'name') for x in r.findall('intent-filter/action')}=={'android.intent.action.BOOT_COMPLETED','android.intent.action.MY_PACKAGE_REPLACED'}
 print('PASS boot permission, private post-unlock receiver, narrow actions; hardware reboot acceptance still pending')
-(work/'result.json').write_text(json.dumps({'actualReceiverChecks':14,'manifestChecks':'passed','hostOnly':True,'hardwareBootVerified':False},indent=2),encoding='utf-8')
+(work/'result.json').write_text(json.dumps({'actualReceiverChecks':16,'manifestChecks':'passed','hostOnly':True,'hardwareBootVerified':False},indent=2),encoding='utf-8')

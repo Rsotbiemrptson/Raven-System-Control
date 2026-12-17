@@ -15,7 +15,7 @@ public final class LedBootReceiver extends BroadcastReceiver {
   if(users==null||!users.isUserUnlocked())return;
   try{
    // A saved definition alone is not permission to take over current stock LEDs.
-   if(!SegmentSession.owned(c))return;
+   if(!GameProfileSession.bootLEDRecoveryPending(c)&&!SegmentSession.owned(c))return;
    if(!SegmentSession.requestService(c))ControlNotifications.recovery(c,ControlNotifications.LED_ALERT,"Raven · LED recovery","Android deferred saved LED startup. Open Raven to resume your lighting. Your saved settings are retained.");
   }catch(RuntimeException error){
    android.util.Log.e("RavenSegments","Boot LED recovery deferred; saved state retained",error);
