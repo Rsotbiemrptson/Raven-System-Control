@@ -56,6 +56,7 @@ public final class CpuTile extends TileService {
   t.setIcon(Icon.createWithResource(this,getResources().getIdentifier("ic_tile_cpu","drawable",getPackageName())));
   t.setLabel("Raven CPU");t.setSubtitle(name);t.setContentDescription("Raven CPU: "+name);
   t.setState(supported?Tile.STATE_ACTIVE:Tile.STATE_UNAVAILABLE);t.updateTile();
+  if(supported&&listening)TileStartup.published(this,CpuTile.class);
   if(popup!=null&&popup.isShowing()&&!busy){ArrayList<String> names=ProfileBridgeProvider.names(this,"cpu");int selected=names.indexOf(name);popup.getListView().clearChoices();if(selected>=0)popup.getListView().setItemChecked(selected,true);}
  }
  @Override public void onTileAdded(){update();probeMode();}

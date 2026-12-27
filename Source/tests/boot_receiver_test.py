@@ -1,7 +1,8 @@
 from pathlib import Path
 import subprocess,json,xml.etree.ElementTree as ET
-p=Path(__file__).resolve().parents[2];work=p/'Outputs/Release staging/0.2.85-preview/boot-receiver-host';work.mkdir(parents=True,exist_ok=True)
+p=Path(__file__).resolve().parents[2];work=p/'Outputs/Release staging'/ET.parse(p/'Source/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName')/'boot-receiver-host';work.mkdir(parents=True,exist_ok=True)
 fixtures={
+'dev/odin/controls/TileStartup.java':'package dev.odin.controls;class TileStartup {static void ensure(android.content.Context c,boolean boot){}}',
 'dev/odin/controls/GameProfileSession.java':'package dev.odin.controls;class GameProfileSession {static boolean pending;static boolean bootLEDRecoveryPending(android.content.Context c){return pending;}}',
 'android/content/Context.java':'package android.content; public class Context { public android.os.UserManager users=new android.os.UserManager(); public <T>T getSystemService(Class<T> c){return c.cast(users);} }',
 'android/content/Intent.java':'package android.content; public class Intent {public static final String ACTION_BOOT_COMPLETED="boot",ACTION_MY_PACKAGE_REPLACED="replace";String a;public Intent(String a){this.a=a;}public String getAction(){return a;}}',

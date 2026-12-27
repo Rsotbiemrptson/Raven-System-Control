@@ -13,6 +13,8 @@ public final class LedBootReceiver extends BroadcastReceiver {
   if(!"Odin3".equals(Build.MODEL))return;
   UserManager users=c.getSystemService(UserManager.class);
   if(users==null||!users.isUserUnlocked())return;
+  // Tiles need an initial update even when no LED session is owned.
+  TileStartup.ensure(c,Intent.ACTION_BOOT_COMPLETED.equals(action));
   try{
    // A saved definition alone is not permission to take over current stock LEDs.
    if(!GameProfileSession.bootLEDRecoveryPending(c)&&!SegmentSession.owned(c))return;

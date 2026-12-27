@@ -3,18 +3,19 @@ import android.app.PendingIntent;import android.content.Intent;import android.da
 
 public class FanTile extends TileService {
  protected boolean leds(){return false;}
- private android.app.AlertDialog popup;private RingControls ringControls;private android.widget.Switch analogToggle,sideToggle;private boolean refreshing;private long waitUntil,pendingUntil;private Boolean pendingAnalog,pendingSide;
+ private android.app.AlertDialog popup;private ProfileGrid profileGrid;private RingControls ringControls;private android.widget.Switch analogToggle,sideToggle;private boolean refreshing,listening;private long waitUntil,pendingUntil;private Boolean pendingAnalog,pendingSide;
  private final Runnable popupTick=new Runnable(){public void run(){refreshPopup();if(popup!=null&&popup.isShowing())handler.postDelayed(this,250);}};
  private final Handler handler=new Handler(Looper.getMainLooper());
  private final ContentObserver observer=new ContentObserver(handler){@Override public void onChange(boolean self){update();}};
  private final Runnable tick=new Runnable(){public void run(){update();handler.postDelayed(this,3000);}};
- void update(){Tile tile=getQsTile();if(tile==null)return;String status=leds()?DeviceState.ledTileStatus(this):DeviceState.fan(this);tile.setIcon(android.graphics.drawable.Icon.createWithResource(this,getResources().getIdentifier(leds()?"ic_tile_led":"ic_tile_fan","drawable",getPackageName())));tile.setLabel(leds()?"Raven LED":"Raven Fan");tile.setSubtitle(status);tile.setState(("Off".equals(status))?Tile.STATE_INACTIVE:Tile.STATE_ACTIVE);tile.setContentDescription((leds()?"Raven LED: ":"Raven Fan: ")+status);tile.updateTile();}
+ void update(){Tile tile=getQsTile();if(tile==null)return;String status=leds()?DeviceState.ledTileStatus(this):DeviceState.fan(this);tile.setIcon(android.graphics.drawable.Icon.createWithResource(this,getResources().getIdentifier(leds()?"ic_tile_led":"ic_tile_fan","drawable",getPackageName())));tile.setLabel(leds()?"Raven LED":"Raven Fan");tile.setSubtitle(status);tile.setState(("Off".equals(status))?Tile.STATE_INACTIVE:Tile.STATE_ACTIVE);tile.setContentDescription((leds()?"Raven LED: ":"Raven Fan: ")+status);tile.updateTile();if(leds()&&listening)TileStartup.published(this,LedTile.class);}
  @Override public void onTileAdded(){super.onTileAdded();update();}
- @Override public void onStartListening(){getContentResolver().registerContentObserver(android.provider.Settings.System.CONTENT_URI,true,observer);handler.removeCallbacks(tick);update();handler.postDelayed(tick,3000);}
- @Override public void onStopListening(){getContentResolver().unregisterContentObserver(observer);handler.removeCallbacks(tick);}
+ @Override public void onStartListening(){if(!listening){listening=true;getContentResolver().registerContentObserver(android.provider.Settings.System.CONTENT_URI,true,observer);}handler.removeCallbacks(tick);update();handler.postDelayed(tick,3000);}
+ @Override public void onStopListening(){if(listening){listening=false;getContentResolver().unregisterContentObserver(observer);}handler.removeCallbacks(tick);}
  @Override public void onDestroy(){handler.removeCallbacks(popupTick);if(popup!=null)popup.dismiss();handler.removeCallbacks(tick);getContentResolver().unregisterContentObserver(observer);super.onDestroy();}
  private android.widget.Switch groupToggle(android.content.Context c,String label,boolean analog){android.widget.Switch toggle=new android.widget.Switch(c);toggle.setText(label);toggle.setContentDescription(label);toggle.setTextSize(16);int accent=getSharedPreferences("profile",0).getInt("accentColor",0xffff8000);boolean light=AppearanceMode.isLight(this);toggle.setTextColor(RavenVisual.text(light));RavenVisual.toggle(toggle,light,accent);toggle.setMinimumHeight((int)(48*getResources().getDisplayMetrics().density));toggle.setChecked(ProfileActions.groupOn(this,analog));toggle.setOnCheckedChangeListener((b,on)->{if(refreshing)return;try{if(analog)pendingAnalog=on;else pendingSide=on;pendingUntil=SystemClock.uptimeMillis()+8000;waitUntil=0;ProfileActions.groups(this,analog,on);}catch(Exception e){android.widget.Toast.makeText(this,e.getMessage(),1).show();}refreshPopup();});return toggle;}
- private void refreshPopup(){if(popup==null||!popup.isShowing())return;boolean applying=LedProfileService.isApplying();long now=SystemClock.uptimeMillis();if(!applying){if(pendingAnalog!=null&&(ProfileActions.groupOn(this,true)==pendingAnalog||now>=pendingUntil))pendingAnalog=null;if(pendingSide!=null&&(ProfileActions.groupOn(this,false)==pendingSide||now>=pendingUntil))pendingSide=null;}boolean busy=leds()&&(applying||now<waitUntil||pendingAnalog!=null||pendingSide!=null);if(popup.getListView()!=null)popup.getListView().setEnabled(!busy);if(ringControls!=null)ringControls.refresh(busy);for(int which:new int[]{-1,-3})if(popup.getButton(which)!=null)popup.getButton(which).setEnabled(!busy);if(analogToggle!=null){boolean profileBusy=LedProfileService.isProfileApplying()||now<waitUntil;analogToggle.setEnabled(!profileBusy&&pendingAnalog==null);sideToggle.setEnabled(!profileBusy&&pendingSide==null);if(!busy){refreshing=true;boolean a=ProfileActions.groupOn(this,true),s=ProfileActions.groupOn(this,false);if(analogToggle.isChecked()!=a)analogToggle.setChecked(a);if(sideToggle.isChecked()!=s)sideToggle.setChecked(s);refreshing=false;}}if(!busy&&popup.getListView()!=null){java.util.ArrayList<String> names=ProfileActions.names(this,!leds());String current=leds()?DeviceState.led(this):DeviceState.fan(this);if(!leds()&&(current.equals("Quiet")||current.equals("Smart")||current.equals("Sport")))current+=" · stock";int index=names.indexOf(current);if(popup.getListView().getCheckedItemPosition()!=index){popup.getListView().clearChoices();if(index>=0)popup.getListView().setItemChecked(index,true);}}}
+ private void refreshPopup(){if(popup==null||!popup.isShowing())return;boolean applying=LedProfileService.isApplying();long now=SystemClock.uptimeMillis();if(!applying){if(pendingAnalog!=null&&(ProfileActions.groupOn(this,true)==pendingAnalog||now>=pendingUntil))pendingAnalog=null;if(pendingSide!=null&&(ProfileActions.groupOn(this,false)==pendingSide||now>=pendingUntil))pendingSide=null;}boolean busy=leds()&&(applying||now<waitUntil||pendingAnalog!=null||pendingSide!=null);if(profileGrid!=null)profileGrid.setEnabled(!busy);if(ringControls!=null)ringControls.refresh(busy);for(int which:new int[]{-1,-3})if(popup.getButton(which)!=null)popup.getButton(which).setEnabled(!busy);if(analogToggle!=null){boolean profileBusy=LedProfileService.isProfileApplying()||now<waitUntil;analogToggle.setEnabled(!profileBusy&&pendingAnalog==null);sideToggle.setEnabled(!profileBusy&&pendingSide==null);if(!busy){refreshing=true;boolean a=ProfileActions.groupOn(this,true),s=ProfileActions.groupOn(this,false);if(analogToggle.isChecked()!=a)analogToggle.setChecked(a);if(sideToggle.isChecked()!=s)sideToggle.setChecked(s);refreshing=false;}}if(!busy&&profileGrid!=null){java.util.ArrayList<String> names=ProfileActions.names(this,!leds());String current=leds()?DeviceState.led(this):DeviceState.fan(this);if(!leds()&&(current.equals("Quiet")||current.equals("Smart")||current.equals("Sport")))current+=" · stock";profileGrid.setProfiles(names,current);}}
+
  @Override public void onClick(){
   if(isLocked())unlockAndRun(this::openChooser);
   else openChooser();
@@ -28,22 +29,31 @@ public class FanTile extends TileService {
   update();
  }
  private void standardPopup(){
-  boolean light=AppearanceMode.isLight(this);android.content.Context themed=new android.view.ContextThemeWrapper(this,getResources().getIdentifier(light?"AppThemeLight":"AppTheme","style",getPackageName()));java.util.ArrayList<String> names=ProfileActions.names(this,!leds());
-  String current=leds()?DeviceState.led(this):DeviceState.fan(this);if(!leds()&&(current.equals("Quiet")||current.equals("Smart")||current.equals("Sport")))current+=" · stock";final int selected=names.indexOf(current);
-  int accent=getSharedPreferences("profile",0).getInt("accentColor",0xffff8000);int ink=AppearanceColors.readable(accent,RavenVisual.surface(light));android.widget.TextView title=new android.widget.TextView(themed);title.setText(leds()?"Raven LED":"Raven Fan");title.setTextSize(20);title.setTextColor(RavenVisual.text(light));int padTitle=(int)(24*getResources().getDisplayMetrics().density);title.setPadding(padTitle,padTitle,padTitle,padTitle/2);
-  android.widget.ArrayAdapter<String> list=new android.widget.ArrayAdapter<String>(themed,android.R.layout.simple_list_item_single_choice,names){@Override public android.view.View getView(int position,android.view.View recycled,android.view.ViewGroup parent){android.widget.CheckedTextView text=(android.widget.CheckedTextView)super.getView(position,recycled,parent);text.setText(ProfileActions.displayName(names.get(position)));text.setTextColor(RavenVisual.text(light));text.setCheckMarkTintList(android.content.res.ColorStateList.valueOf(ink));return text;}};
-  android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(themed).setCustomTitle(title);
-  if(names.isEmpty())builder.setMessage("Save an LED profile in Raven System Control to use it here.");else builder.setSingleChoiceItems(list,selected,(d,n)->{try{ProfileActions.apply(this,!leds(),names.get(n));waitUntil=android.os.SystemClock.uptimeMillis()+700;}catch(Exception e){android.widget.Toast.makeText(this,e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}});
+  boolean light=AppearanceMode.isLight(this);
+  android.content.Context themed=new android.view.ContextThemeWrapper(this,getResources().getIdentifier(light?"AppThemeLight":"AppTheme","style",getPackageName()));
+  int accent=getSharedPreferences("profile",0).getInt("accentColor",0xffff8000);
+  ProfilePopupLayout content=new ProfilePopupLayout(themed);
+  android.widget.TextView title=new android.widget.TextView(themed);title.setText(leds()?"Raven LED":"Raven Fan");title.setTextSize(20);title.setTextColor(RavenVisual.text(light));
+  content.addView(title,new android.widget.LinearLayout.LayoutParams(-1,dp(48)));
+  profileGrid=new ProfileGrid(themed,light,accent,name->{
+   try{ProfileActions.apply(this,!leds(),name);waitUntil=SystemClock.uptimeMillis()+700;profileGrid.setSelection(name);refreshPopup();}
+   catch(Exception e){android.widget.Toast.makeText(this,e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}
+  });
+  java.util.ArrayList<String> names=ProfileActions.names(this,!leds());
+  String current=leds()?DeviceState.led(this):DeviceState.fan(this);if(!leds()&&(current.equals("Quiet")||current.equals("Smart")||current.equals("Sport")))current+=" · stock";
+  profileGrid.setProfiles(names,current);content.addView(profileGrid,new android.widget.LinearLayout.LayoutParams(-1,0,1));
   analogToggle=null;sideToggle=null;ringControls=null;
   if(leds()&&Build.MODEL.equals("Odin2")){
-   android.widget.LinearLayout controls=new android.widget.LinearLayout(themed);controls.setOrientation(1);int pad=(int)(24*getResources().getDisplayMetrics().density);controls.setPadding(pad,0,pad,0);
-   analogToggle=groupToggle(themed,"Analog lights",true);sideToggle=groupToggle(themed,"Side lights",false);controls.addView(analogToggle);controls.addView(sideToggle);builder.setView(controls);
+   android.widget.LinearLayout controls=new android.widget.LinearLayout(themed);controls.setOrientation(1);
+   analogToggle=groupToggle(themed,"Analog lights",true);sideToggle=groupToggle(themed,"Side lights",false);controls.addView(analogToggle);controls.addView(sideToggle);content.addView(controls);
   }else if(leds()&&Build.MODEL.equals("Odin3")){
-   ringControls=new RingControls(themed,accent,light);
-   builder.setView(ringControls.row);
+   ringControls=new RingControls(themed,accent,light);content.addView(ringControls.row);
   }
-  android.app.AlertDialog dialog=builder.create();dialog.setOnShowListener(d->{dialog.getWindow().setBackgroundDrawable(RavenVisual.popup(this,light,accent));int width=Math.min((int)(400*getResources().getDisplayMetrics().density),getResources().getDisplayMetrics().widthPixels-(int)(32*getResources().getDisplayMetrics().density));dialog.getWindow().setLayout(width,android.view.ViewGroup.LayoutParams.WRAP_CONTENT);});dialog.setCanceledOnTouchOutside(true);dialog.setOnDismissListener(d->{handler.removeCallbacks(popupTick);if(popup==dialog)popup=null;});popup=dialog;showDialog(dialog);handler.post(popupTick);
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(themed).create();dialog.setView(content,0,0,0,0);
+  dialog.setOnShowListener(d->{dialog.getWindow().setBackgroundDrawable(RavenVisual.popup(this,light,accent));int width=Math.min(dp(520),getResources().getDisplayMetrics().widthPixels-dp(32));dialog.getWindow().setLayout(width,android.view.ViewGroup.LayoutParams.WRAP_CONTENT);});
+  dialog.setCanceledOnTouchOutside(true);dialog.setOnDismissListener(d->{handler.removeCallbacks(popupTick);if(popup==dialog){popup=null;profileGrid=null;}});popup=dialog;showDialog(dialog);handler.post(popupTick);
  }
+ private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private final class RingControls {
   final android.widget.LinearLayout row;
   final android.widget.Switch power,left,right;

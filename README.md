@@ -6,9 +6,11 @@
 
 Fan curves, independent lighting profiles and quick controls for AYN Odin 2 and Odin 3 while preserving the stock OS.
 
-**Current stable: 0.2.86** · Package: `dev.odin.controls` · Version code: `111` · License: **GPL-3.0-only**
+**Current preview: 0.2.89-preview** · Latest stable: [0.2.86](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.86) · Package: `dev.odin.controls` · Version code: `114` · License: **GPL-3.0-only**
 
-[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.86/Raven-System-Control-0.2.86.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.86)
+[Download the APK](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/download/v0.2.89-preview/Raven-System-Control-0.2.89-preview.apk) · [Release notes and checksums](https://github.com/Rsotbiemrptson/Raven-System-Control/releases/tag/v0.2.89-preview)
+
+**Preview update:** 0.2.89-preview refreshes Odin 3 CPU/LED tiles after boot and unlock, with asynchronous requests and bounded retries that stop once both tiles publish. Both were Active before first use after a real reboot; the hosted choosers opened with profiles/settings preserved. Fan/LED fallback popups use responsive three-column grids with fixed bottom controls; the over-shade grid needs a separate compatible SystemUI update. See the [release notes](docs/release-0.2.89-preview.md).
 
 **Stable update:** 0.2.86 restores owned Odin 3 LED sessions after unlock and returns an ended per-game override to global lighting after reboot. Real reboot, app/tile saved-profile standby, all-off wake and stock takeover passed on the identical preview payload; the exact stable APK passed mixed-disabled and all-off standby checks. Original profiles, correction, per-game settings and recovery data were preserved. See the [release notes](docs/release-0.2.86.md).
 

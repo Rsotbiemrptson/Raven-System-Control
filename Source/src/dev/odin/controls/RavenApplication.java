@@ -8,6 +8,8 @@ public final class RavenApplication extends Application {
   ControlNotifications.ensure(this);
   NotificationDefaults.schedule(this);
   TileSyncJob.ensureScheduled(this);
+  TileStartup.watchUnlock(this);
+  TileStartup.ensure(this);
   if(android.os.Build.MODEL.equals("Odin2"))ZoneSession.ensure(this);
   if(android.os.Build.MODEL.equals("Odin3")){
    // LED startup must not depend on the independent CPU recovery probe.
