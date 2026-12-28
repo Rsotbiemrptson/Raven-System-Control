@@ -2,7 +2,6 @@ package dev.odin.controls;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -71,9 +70,9 @@ final class ProfileGrid extends ScrollView {
      button.setTextColor(RavenVisual.text(light));button.setTextSize(14);button.setMaxLines(2);button.setEllipsize(TextUtils.TruncateAt.END);
      button.setGravity(Gravity.CENTER_VERTICAL);button.setMinHeight(dp(64));button.setMinimumWidth(0);
      button.setPadding(dp(8),dp(4),dp(8),dp(4));button.setCompoundDrawablePadding(dp(4));
-     int mark=AppearanceColors.readable(accent,RavenVisual.secondary(light));
+     int mark=AppearanceColors.readable(accent,RavenVisual.surface(light));
      button.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{mark,light?0xff586171:0xffA9B0BC}));
-     GradientDrawable background=new GradientDrawable();background.setColor(RavenVisual.secondary(light));background.setCornerRadius(dp(8));button.setBackground(background);
+     button.setBackground(null);
      button.setChecked(name.equals(active));button.setEnabled(isEnabled());
      button.setOnClickListener(v->{if(isEnabled())selection.select(name);});cells.add(button);cell=button;
     }else cell=new View(getContext());
